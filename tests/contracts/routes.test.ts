@@ -53,6 +53,13 @@ beforeAll(async () => {
 })
 
 describe('HTTP compatibility contract', () => {
+  test('exposes a deployment health check with CORS', async () => {
+    const response = await call('/health')
+    expect(response.status).toBe(200)
+    expect(response.headers.get('access-control-allow-origin')).toBe('*')
+    expect(await response.json()).toEqual({ status: 'ok' })
+  })
+
   test('serves the default grave with the stable wire shape', async () => {
     const response = await call('/api/graves')
     const graves = await response.json()

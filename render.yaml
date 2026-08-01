@@ -1,0 +1,31 @@
+services:
+  - type: web
+    name: 0xrip-api
+    runtime: node
+    plan: starter
+    region: singapore
+    branch: main
+    autoDeploy: true
+    buildCommand: bun install --frozen-lockfile
+    startCommand: bun run start
+    healthCheckPath: /health
+    envVars:
+      - key: BUN_VERSION
+        value: 1.3.14
+      - key: NODE_ENV
+        value: production
+      - key: RIP_DATA_DIR
+        value: /var/data
+      - key: RIP_DB_PATH
+        value: /var/data/0xrip.db
+      - key: MMX_CONFIG_DIR
+        value: /var/data/mmx
+      - key: MINIMAX_CN_API_KEY
+        sync: false
+    disk:
+      name: 0xrip-data
+      mountPath: /var/data
+      sizeGB: 1
+
+previews:
+  generation: none

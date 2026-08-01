@@ -33,6 +33,14 @@ The server creates `.rip/` automatically. `ANTHROPIC_API_KEY` remains a compatib
 
 Before submitting changes, run `bun run check` for client/server/test types, Bun tests, and the production build. For visible changes, run `bun run test:visual`; its TypeScript Playwright harness verifies seven ritual states at desktop and mobile sizes.
 
+## Production Deployment
+
+The frontend is hosted on Vercel. The Bun API is defined by `render.yaml` as a Render Starter service in Singapore with a 1 GB persistent disk mounted at `/var/data`. SQLite, memory files, MMX credentials, and generated media all use that mount.
+
+Render requires `MINIMAX_CN_API_KEY` as a secret. The production launcher authenticates both the Pi SDK and the pinned `mmx-cli` boundary before serving traffic. Render checks `GET /health`; locally, `bun run test:persistence` proves a created grave survives an API process restart.
+
+After the backend is live, set Vercel's `VITE_API_URL` to its HTTPS `.onrender.com` origin and redeploy the frontend.
+
 ## Core Experience
 
 The interface is one terminal inside a Three.js graveyard. Type `/` to discover commands.

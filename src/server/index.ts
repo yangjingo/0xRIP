@@ -7,9 +7,10 @@ const port = Number.parseInt(process.env.PORT ?? '8000', 10)
 await ensureDefaultGrave()
 
 Bun.serve({
+  hostname: '0.0.0.0',
   port,
   fetch: createApp(),
   idleTimeout: 120,
 })
 
-console.log(`0xRIP backend running on http://localhost:${port}`)
+console.log(`0xRIP backend listening on 0.0.0.0:${port}`)

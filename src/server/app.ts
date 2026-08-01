@@ -1,7 +1,7 @@
 /** HTTP composition root. Product work lives in route groups and services. */
 
 import { createGhostAgent } from './agent/loop';
-import { error, preflight } from './http/responses';
+import { error, json, preflight } from './http/responses';
 import { defaultGraveRouteServices, handleGraveRoutes, type GraveRouteServices } from './http/routes/graves';
 import { defaultMediaRouteServices, handleMediaRoutes, type MediaRouteServices } from './http/routes/media';
 import { defaultDreamRouteServices, handleDreamRoutes, type DreamRouteServices } from './http/routes/dreams';
@@ -29,6 +29,9 @@ export function createApp(dependencies: AppDependencies = {}) {
     const path = new URL(req.url).pathname;
 
     if (req.method === 'OPTIONS') return preflight();
+    if (req.method === 'GET' && path === '/health') {
+      return json({ status: 'ok' });
+    }
 
     try {
       const graveResponse = await handleGraveRoutes(req, path, graveServices);

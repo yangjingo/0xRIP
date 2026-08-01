@@ -4,10 +4,12 @@
   "type": "module",
   "scripts": {
     "dev": "bun run --watch src/server/index.ts",
+    "start": "bun run scripts/start.ts",
     "web": "bunx vite",
     "build": "vite build",
     "typecheck": "tsc -p tsconfig.json && tsc -p tsconfig.server.json && tsc -p tsconfig.tests.json",
     "test": "bun test",
+    "test:persistence": "bun run tests/smoke/persistence.ts",
     "test:visual": "node tests/visual/ui.ts",
     "check": "bun run typecheck && bun test && bun run build"
   },
@@ -19,6 +21,7 @@
     "@react-three/postprocessing": "^3.0.4",
     "drizzle-orm": "^0.44.0",
     "framer-motion": "^12.38.0",
+    "mmx-cli": "1.0.19",
     "react": "^19.2.4",
     "react-dom": "^19.2.4",
     "three": "^0.183.2",
