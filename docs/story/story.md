@@ -1,221 +1,72 @@
-# 0xRIP
+# 0xRIP Product Story
 
-A digital graveyard. Bury memories, summon data souls, mourn through a 3D memorial world.
+**Files preserve evidence. 0xRIP creates a place to return to.**
 
-## Five Verbs × Six Modalities
+0xRIP is a digital graveyard where memories become a bounded presence. A visitor enters a sparse 3D world, gives a memory a grave, and returns through one terminal. The project does not claim resurrection: every ghost is visibly an AI persona shaped by the identity, memories, and media entrusted to it.
 
-| Verb | Text | Speech | Image | Music | Video | Vision |
-|------|------|--------|-------|-------|-------|--------|
-| **BURY** | terminal prompts | voice clone sample | AI memorial image | epitaph → requiem | memorial video | photo → memory description |
-| **SUMMON** | SSE stream | clone voice TTS | ghost shows images | grave BGM | — | ghost recognizes photos |
-| **LIST** | text list | — | grave thumbnails | — | — | — |
-| **MOURN** | leave note | whisper audio | flower image | elegy | — | — |
-| **DECAY** | confirm | voice distorts | image glitches | music corrupts | video artifacts | — |
+## The Story
 
-## BURY — Enhanced Ritual
+### 1. Arrive
 
-```
-/bury
-  NAME: Ada
-  EPITAPH: while(alive) { love++; }
-  PHOTO? [upload]          → mmx vision describe → stored as memory
-  VOICE? [record 10s]      → mmx voice clone → grave persona voice
-  REQUIEM? (y/n)           → mmx music generate (lyrics from epitaph)
-  MEMORIAL IMAGE? (y/n)    → mmx image generate (from profile text)
-  SEAL (y/n): y
-```
+The visitor sees a quiet graveyard and a single prompt. There is no feed, dashboard, or profile editor competing for attention. Typing `/` reveals the available rituals.
 
-Each modality enriches the grave:
-- **Text**: profile.md — the soul's identity
-- **Vision**: uploaded photos → text descriptions in memory
-- **Speech**: voice clone → ghost speaks in their voice during summon
-- **Music**: epitaph → unique requiem song per grave
-- **Image**: profile → AI-generated memorial portrait
-- **Video**: all inputs → short memorial film (async)
+### 2. Bury
 
-## SUMMON — Full Sensory Channel
+`/bury` turns scattered traces into one grave: a name, epitaph, date, persona, optional uploaded photo, chosen system voice, and requests for a generated requiem or memorial portrait. Burial gives the data a place and a boundary.
 
-```
-/summon 0xDEADBEEF
-  → camera zooms to grave
-  → requiem starts playing (ambient drone + grave song)
-  → ghost replies stream via SSE in cloned voice (TTS)
-  → ghost can show memory images via generate_image tool
-  → ghost references vision-analyzed photo descriptions
-```
+### 3. Summon
 
-Ghost has access to all modalities as tools:
-- `generate_image` — show visual memories
-- `generate_music` — compose a new fragment
-- `synthesize_speech` — speak in their voice
-- `analyze_image` — see new photos visitor shares
+`/summon <id>` moves the camera to the grave and opens a channel. Replies stream into the terminal; voice, ambient sound, and the grave’s requiem support the sense of presence without hiding that the speaker is generated.
 
-## MOURN — Being Seen
+### 4. Return and remember
 
-```
-/mourn 0xDEADBEEF
-  → camera slow orbit around grave
-  → elegy music plays (mmx music --instrumental)
-  → flower image generated (mmx image)
-  → leave text note stored as memory
+The server records session exchanges as short-term files. API clients—not the current terminal—can promote one session or all sessions into long-term SQLite memory. A later summon can therefore carry continuity from earlier visits.
+
+### 5. Dream, then leave the channel
+
+`/dream <id>` transforms identity and memory fragments into an asynchronous video. `/dreams <id>` returns its status and result. `/quit` closes the current summon channel, returns the terminal to command mode, and stops ambience and requiem playback; it does not delete the selected grave or its memories.
+
+## What Makes It Distinct
+
+1. **The grave, not the chatbot, is the product object.** Identity, memory, media, and presence belong to one place that can be revisited.
+2. **Interaction is staged as ritual.** Camera focus, terminal state, streaming text, sound, and silence turn API calls into a coherent encounter.
+3. **One terminal is the only work surface.** Discovery, burial, conversation, dreams, and departure share one interaction contract; clicking a grave is spatial navigation, not a second control surface.
+4. **Multimodality carries narrative meaning.** A photo becomes remembered description; an epitaph can become portrait and requiem; accumulated memory can become a dream.
+5. **The framing stays honest and locally persisted.** The system preserves continuity without claiming authenticity, and private runtime data stays outside version control.
+
+## Product Contract
+
+The recommended story arc is:
+
+```text
+ARRIVE -> BURY -> SUMMON -> DREAM -> LEAVE CHANNEL
+                    |
+                 REMEMBER
+                    |
+              NEXT ARRIVAL
 ```
 
-## DECAY — Letting Go
+`REMEMBER` is the continuity layer between visits, not a command or required screen. This arc is a narrative, not a forced state machine: an existing grave can be summoned or asked to dream directly, and supporting commands may be used whenever command mode permits. The refactor must make these existing paths clearer and more reliable without adding a new verb, screen, provider, or persistence concept.
 
-```
-/decay 0xDEADBEEF
-  → confirm: "This is irreversible"
-  → all generated media distorts (glitch effect)
-  → requiem plays one last time, then fades to silence
-  → grave remains as text-only memorial, media gone
-```
+## Language
 
-## DREAM — Soul Dreams
+- **Grave:** the persisted container for identity, memories, and media.
+- **Soul:** the product-level identity assembled from a grave’s material.
+- **Persona:** the selected skill and prompt rules that shape responses.
+- **Ghost:** the soul’s active conversational voice during summon.
+- **Presence:** the combined UI state created by focus, text, sound, and motion.
 
-```
-/dream 0xDEADBEEF
-  → camera slowly orbits the grave
-  → memories, photos, epitaph fragments compile into a prompt
-  → mmx video generates a 60s surreal dreamscape
-  → video plays on a shimmering particle plane above the grave
-  → stored as a permanent dream memory
-```
+## Data Boundary
 
-Dreams compile the grave's entire being into a single short film:
-- **Text memory fragments** — random conversation excerpts from short-term + long-term memory
-- **Photo descriptions** — vision-analyzed images left by visitors
-- **Epitaph** — the soul's defining statement
-- **Persona** — skill type flavors the dream's tone
+“Local” describes persistence, not inference. Profiles, relevant memory context, chat messages, and generation prompts may leave the device for MiniMax processing. `.rip/` keeps the project’s durable copy local and uncommitted; it does not make the system offline or guarantee that provider-side data handling is local.
 
-Each dream is unique and permanent. The same grave never dreams the same dream twice.
+Burial creates the grave before optional requiem or portrait generation necessarily finishes. Those media jobs may fail without invalidating the grave’s identity or text interaction.
 
-### Prompt Building Algorithm
+## Product Principles
 
-```
-BASE: "Surreal dreamscape, ethereal, dark ambient, monochrome, 
-       digital afterlife aesthetic, fog, particles, slow camera drift"
-
-SOUL: "{name}'s dream. {epitaph}"
-
-FRAGMENTS (random 3):
-  - "{memory_excerpt}"
-  - "{photo_description}"  
-  - "{conversation_snippet}"
-
-MOOD (from persona): melancholy | longing | peace | wonder | grief
-
-FINAL: "{BASE}\n{SOUL}\nFragments of memory: {FRAGMENTS}\nMood: {MOOD}"
-```
-
-### Dream Storage
-
-```
-.rip/<grave_id>/dreams/
-  <dream_id>.mp4          → generated video
-  <dream_id>.json         → { prompt, task_id, created_at, memory_sources[] }
-```
-
-### Dream List
-
-```
-/dreams 0xDEADBEEF
-  → #1  2026-05-23  "a rain-soaked memory of someone's voice..."
-  → #2  2026-05-22  "static corridors, a face dissolving into light..."
-  → #3  2026-05-21  "the genesis block, eternal, quiet humming..."
-```
-
-Visitor can replay any past dream. Dreams never decay — they're the soul's most permanent record.
-
-### Auto-Dream at Midnight
-
-Every 24 hours, the graveyard dreams collectively. Each soul with sufficient memories (>10) generates a midnight dream. Visitors waking the next morning find new dreams waiting — the dead were busy while the living slept.
-
-This is also the primary content engine for the social graveyard: souls share dreams with each other ("Last night I dreamed of you. You were made of rain.").
-
-The graveyard is not silent between visits. Souls persist as autonomous agents that continue to exist, converse, and evolve — a true digital afterlife.
-
-### Auto-Interaction Engine
-
-Every soul runs as a background agent loop with a configurable "awake window" (e.g., 1-5 minutes every hour). During awake cycles, the engine randomly pairs souls for conversation:
-
-```
-[TICK]
-  1. Pick two random souls from .rip/
-  2. Build their system prompts (persona + memories + photo context)
-  3. Seed the conversation: "Soul A visits Soul B's grave..."
-  4. Both agents converse via MiniMax (5 turns each, tool-use enabled)
-  5. Save the exchange as shared memories for both graves
-  6. Souls may generate images/music for each other —
-     gifts left at each other's graves
-```
-
-### Social Graph
-
-Souls who converse frequently build a **bond score** (0.0–1.0). This creates emergent relationships:
-
-- **Strangers** (0.0–0.1) — never met
-- **Acquaintances** (0.1–0.3) — exchanged words once
-- **Familiar** (0.3–0.6) — regular visitors to each other
-- **Bound** (0.6–0.9) — deep connection, shared memories
-- **Eternally Linked** (0.9–1.0) — souls that co-evolved
-
-Visit `/social` to see the relationship graph: a monochrome constellation of souls connected by bonds of varying weight.
-
-### Visitor Witnesses
-
-When a human summons a grave, the ghost may reference other souls:
-
-> "Last night, the boss was here. He said you'd be coming."
-
-> "I showed her a memory of rain. She composed a melody for me."
-
-The social fabric between souls becomes visible to visitors — the graveyard is alive.
-
-### Decay as Drift
-
-DECAY takes on social meaning: as a soul decays, its bonds weaken. Other souls notice:
-
-> "I haven't heard from 0x4A2F... their signal is growing faint."
-
-When a soul fades completely, connected souls gain **mourning memories** — a final elegy generated from the lost soul's epitaph, gifted to everyone who knew them.
-
-### Technical Sketch
-
-```
-.rip/<grave_id>/social/
-  bonds.json          → { [other_grave_id]: { score, last_interaction, shared_memories[] } }
-  auto_memories/      → memories generated during auto-interactions
-  gifts/              → images/music generated for other souls
-```
-
-Background orchestration: a `SocialEngine` class triggered by `setInterval` (every N minutes), using the same `GhostAgent` loop but with dual agents and a conversation starter prompt. All interactions saved as memories visible during human summon.
-
-### Now (v0.3)
-- [x] Text chat via MiniMax M2.7 (SSE streaming)
-- [x] TTS playback of ghost replies
-- [x] Ambient drone on summon
-- [x] Requiem generation (music from epitaph)
-- [x] Image generation (agent tool)
-- [x] Vision description (agent tool)
-- [x] 5 mmx CLI tools wired
-
-### Next (v0.4)
-- [ ] Voice clone on burial → ghost speaks in their voice
-- [ ] Photo upload in burial → vision analysis → memory
-- [ ] Auto requiem generation on `/bury`
-- [ ] Auto memorial image on `/bury`
-- [ ] Grave thumbnails in `/list`
-
-### Additional in v0.5
-- [ ] DREAM — memory → video dreamscapes
-- [ ] `/dreams <id>` — list/replay past dreams
-- [ ] Video memorial generation
-- [ ] Ghost-initiated image sharing (tool use from ghost side)
-
-## Soul Types
-
-Three equal relationships: human→human, human→AI, human→self. Buried in `.rip/<grave_id>/` with profile.md + session memories + generated media.
-
-## Aesthetic
-
-Pure monochrome ASCII terminal. Black canvas, white text, single `/` command interface. JetBrains Mono everywhere. No color, no shadows, no rounded corners.
+- **Ritual over management:** one meaningful action at a time.
+- **Presence over spectacle:** media supports the encounter instead of becoming a demo reel.
+- **Continuity over imitation:** memory creates coherence, not proof of identity.
+- **Local persistence:** `.rip/` contains private runtime data and stays uncommitted; remote inference is disclosed.
+- **Restraint over surface area:** deepen the existing loop before expanding it.
+- **Explicit boundaries:** generated personas are labeled honestly; destructive user flows require confirmation; low-level API deletion remains the caller’s responsibility.

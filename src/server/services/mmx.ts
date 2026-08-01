@@ -6,10 +6,60 @@
 
 export interface MmxOptions {
   timeout?: number; // ms, default 60000
-  json?: boolean;   // parse JSON output
+}
+
+export interface MmxExecution {
+  exited: Promise<number>
+  stdout: Promise<string>
+  stderr: Promise<string>
+}
+
+export type MmxExecutor = (argv: string[], signal: AbortSignal) => MmxExecution
+
+export type MmxFailureCode =
+  | 'binary_missing'
+  | 'auth'
+  | 'quota'
+  | 'timeout'
+  | 'process_failed'
+  | 'invalid_response'
+  | 'filesystem'
+
+export class MmxError extends Error {
+  constructor(
+    public readonly code: MmxFailureCode,
+    public readonly operation: string,
+    message: string,
+    public readonly diagnostic?: string,
+  ) {
+    super(message)
+    this.name = 'MmxError'
+  }
+}
+
+export function classifyMmxFailure(output: string, aborted = false): MmxFailureCode {
+  if (aborted) return 'timeout'
+  if (/ENOENT|not recognized|not found/i.test(output)) return 'binary_missing'
+  if (/unauthori[sz]ed|api.?key|authentication|forbidden/i.test(output)) return 'auth'
+  if (/quota|rate.?limit|insufficient.?balance/i.test(output)) return 'quota'
+  if (/EACCES|permission denied|no such file|directory/i.test(output)) return 'filesystem'
+  return 'process_failed'
+}
+
+function operationName(args: string[]): string {
+  return args.slice(0, 2).join(' ') || 'unknown'
 }
 
 const DEFAULT_TIMEOUT = 60_000;
+
+const executeMmx: MmxExecutor = (argv, signal) => {
+  const process = Bun.spawn(argv, { stdout: 'pipe', stderr: 'pipe', signal })
+  return {
+    exited: process.exited,
+    stdout: new Response(process.stdout).text(),
+    stderr: new Response(process.stderr).text(),
+  }
+}
 
 /**
  * Execute an mmx command and return raw stdout.
@@ -18,30 +68,30 @@ const DEFAULT_TIMEOUT = 60_000;
 export async function runMmx(
   args: string[],
   options?: MmxOptions,
+  execute: MmxExecutor = executeMmx,
 ): Promise<string> {
   const timeout = options?.timeout ?? DEFAULT_TIMEOUT;
   const controller = new AbortController();
-
   const timer = setTimeout(() => controller.abort(), timeout);
-
-  const proc = Bun.spawn(['mmx', ...args], {
-    stdout: 'pipe',
-    stderr: 'pipe',
-    signal: controller.signal,
-  });
+  const operation = operationName(args);
 
   try {
-    const exitCode = await proc.exited;
-    const stdout = await new Response(proc.stdout).text();
-    const stderr = await new Response(proc.stderr).text();
+    const process = execute(['mmx', ...args], controller.signal)
+    const exitCode = await process.exited
+    const [stdout, stderr] = await Promise.all([process.stdout, process.stderr])
 
     if (exitCode !== 0) {
-      throw new Error(
-        `mmx ${args.join(' ')} exited ${exitCode}: ${stderr.trim() || stdout.trim()}`,
-      );
+      const output = stderr.trim() || stdout.trim();
+      const code = classifyMmxFailure(output, controller.signal.aborted);
+      throw new MmxError(code, operation, `mmx ${operation} failed`, `exit ${exitCode}`);
     }
 
     return stdout;
+  } catch (cause) {
+    if (cause instanceof MmxError) throw cause;
+    const detail = cause instanceof Error ? cause.message : String(cause);
+    const code = classifyMmxFailure(detail, controller.signal.aborted);
+    throw new MmxError(code, operation, `mmx ${operation} failed`, cause instanceof Error ? cause.name : undefined);
   } finally {
     clearTimeout(timer);
   }
@@ -50,38 +100,19 @@ export async function runMmx(
 /**
  * Execute an mmx command and parse the result as JSON.
  */
-export async function runMmxJson(
+export async function runMmxJson<T = unknown>(
   args: string[],
   options?: MmxOptions,
-): Promise<any> {
-  const raw = await runMmx(args, options);
-  return JSON.parse(raw);
+  execute?: MmxExecutor,
+): Promise<T> {
+  const raw = await runMmx(args, options, execute);
+  return parseMmxJson<T>(raw, operationName(args));
 }
 
-/**
- * Execute an mmx command and yield stdout chunks as they arrive.
- * Useful for streaming responses from LLM-backed mmx subcommands.
- */
-export async function* runMmxStream(
-  args: string[],
-): AsyncGenerator<string> {
-  const proc = Bun.spawn(['mmx', ...args], {
-    stdout: 'pipe',
-    stderr: 'pipe',
-  });
-
-  const reader = proc.stdout.getReader();
-  const decoder = new TextDecoder();
-
+export function parseMmxJson<T = unknown>(raw: string, operation = 'unknown'): T {
   try {
-    while (true) {
-      const { done, value } = await reader.read();
-      if (done) break;
-      yield decoder.decode(value, { stream: true });
-    }
-  } finally {
-    reader.releaseLock();
-    // Ensure the process is reaped.
-    await proc.exited;
+    return JSON.parse(raw) as T;
+  } catch {
+    throw new MmxError('invalid_response', operation, `mmx ${operation} returned an invalid response`, 'invalid JSON');
   }
 }

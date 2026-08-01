@@ -4,20 +4,10 @@
  * Wraps `mmx vision describe` to analyze / describe an image.
  */
 
-import { runMmx } from '../../services/mmx.js';
+import { runMmxJson } from '../../services/mmx.js';
+import type { GhostTool } from './types';
 
-export interface AgentTool {
-  name: string;
-  description: string;
-  input_schema: {
-    type: 'object';
-    properties: Record<string, any>;
-    required: string[];
-  };
-  handler: (input: Record<string, any>) => Promise<string>;
-}
-
-export const visionTool: AgentTool = {
+export const visionTool: GhostTool = {
   name: 'analyze_image',
   description:
     'Analyze or describe an image using MiniMax vision. Provide an image URL and an optional prompt. Returns a text description.',
@@ -38,7 +28,7 @@ export const visionTool: AgentTool = {
     required: ['image_url'],
   },
 
-  async handler(input: Record<string, any>): Promise<string> {
+  async handler(input): Promise<string> {
     const { image_url, prompt } = input as {
       image_url: string;
       prompt?: string;
@@ -55,22 +45,17 @@ export const visionTool: AgentTool = {
       args.push('--prompt', prompt);
     }
 
-    const raw = await runMmx(args, { json: true });
-
-    let parsed: any;
-    try {
-      parsed = JSON.parse(raw);
-    } catch {
-      return raw.trim();
-    }
+    const parsed = await runMmxJson<{
+      description?: unknown; data?: { description?: unknown }; text?: unknown; content?: unknown
+    }>(args);
 
     // Try common response shapes from the mmx CLI.
-    const description: string =
-      parsed?.description
-      ?? parsed?.data?.description
-      ?? parsed?.text
-      ?? parsed?.content
-      ?? raw.trim();
+    const description =
+      parsed.description
+      ?? parsed.data?.description
+      ?? parsed.text
+      ?? parsed.content
+      ?? '';
 
     return typeof description === 'string'
       ? description

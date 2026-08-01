@@ -56,7 +56,7 @@ export class ContextManager {
    * Return the system prompt combining ghost persona, skill persona, and memory context.
    */
   async getSystemPrompt(grave: Grave): Promise<string> {
-    const skillType = (grave as any).skillType as string | undefined;
+    const skillType = grave.skillType;
     let skillPersona: string | null = null;
 
     if (skillType) {

@@ -93,13 +93,7 @@ export function stopAmbient() {
 
 export async function speak(text: string, voice?: string, onState?: (speaking: boolean) => void) {
   try {
-    const body: Record<string, string> = { text: text.slice(0, 500) }
-    if (voice) body.voice = voice
-    const res = await fetch('http://localhost:8000/api/generate/speech', {
-      method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(body),
-    })
-    const data = await res.json()
+    const data = await mediaApi.generateSpeech(text.slice(0, 500), voice)
     if (data.audio_url) {
       const audio = new Audio(data.audio_url); audio.volume = 0.7
       onState?.(true)
@@ -125,3 +119,4 @@ export function stopRequiem() {
     if (requiemAudio) { requiemAudio.pause(); requiemAudio.src = ''; requiemAudio = null }
   } catch {}
 }
+import { mediaApi } from '../api/client'

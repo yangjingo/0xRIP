@@ -4,20 +4,10 @@
  * Wraps `mmx image generate` to produce AI images from a text prompt.
  */
 
-import { runMmx } from '../../services/mmx.js';
+import { runMmxJson } from '../../services/mmx.js';
+import type { GhostTool } from './types';
 
-export interface AgentTool {
-  name: string;
-  description: string;
-  input_schema: {
-    type: 'object';
-    properties: Record<string, any>;
-    required: string[];
-  };
-  handler: (input: Record<string, any>) => Promise<string>;
-}
-
-export const imageTool: AgentTool = {
+export const imageTool: GhostTool = {
   name: 'generate_image',
   description:
     'Generate one or more AI images from a text prompt using MiniMax. Returns image URLs.',
@@ -38,7 +28,7 @@ export const imageTool: AgentTool = {
     required: ['prompt'],
   },
 
-  async handler(input: Record<string, any>): Promise<string> {
+  async handler(input): Promise<string> {
     const { prompt, aspect_ratio } = input as {
       prompt: string;
       aspect_ratio?: string;
@@ -52,20 +42,14 @@ export const imageTool: AgentTool = {
       '--output', 'json',
     ];
 
-    const raw = await runMmx(args, { json: true });
+    const parsed = await runMmxJson<{
+      image_urls?: string[]; data?: { image_urls?: string[] }; images?: string[]; url?: string
+    }>(args);
 
-    let parsed: any;
-    try {
-      parsed = JSON.parse(raw);
-    } catch {
-      // If mmx didn't return valid JSON, wrap the raw output.
-      return JSON.stringify({ raw });
-    }
-
-    const image_urls: string[] = parsed?.image_urls
-      ?? parsed?.data?.image_urls
-      ?? parsed?.images
-      ?? (parsed?.url ? [parsed.url] : []);
+    const image_urls = parsed.image_urls
+      ?? parsed.data?.image_urls
+      ?? parsed.images
+      ?? (parsed.url ? [parsed.url] : []);
 
     return JSON.stringify({ image_urls });
   },

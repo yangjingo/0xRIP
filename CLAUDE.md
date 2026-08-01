@@ -13,35 +13,41 @@
 
 **0xRIP** — digital graveyard. Bury memories, summon data souls via MiniMax M2.7, explore a 3D memorial world. Pure monochrome ASCII terminal aesthetic.
 
+The behavior-preserving architecture pass in `docs/refactor.md` is implemented. Preserve its command, HTTP, persistence, provider, and visual compatibility gates in future work.
+
 ## Quick Start
 
 ```bash
 bun install
 bun run dev          # backend :8000
 bun run web          # frontend :5173
+bun run check        # types + tests + production build
 npm install -g mmx-cli && mmx auth login --api-key <key>
 ```
 
 ## Architecture
 
 ```
-src/server/                    # Bun (no build)
-  index.ts                     Bun.serve() — 19 REST endpoints
-  types.ts                     Zod schemas
-  agent/loop.ts                GhostAgent — tool-use loop (MiniMax M2.7, max 5 iters)
+src/shared/                    # Wire schemas + command inventory
+src/server/                    # Bun runtime
+  index.ts                     Process startup only
+  app.ts                       Dependency composition + route dispatch
+  http/routes/                 Grave, summon, dream, media handlers
+  agent/loop.ts                Pi Agent Loop (MiniMax M2.7, max 5 tool turns)
   agent/context.ts             ContextManager — memory injection + sliding window
   agent/prompts/ghost.ts       System prompt (skill persona injection)
   agent/tools/                 5 mmx CLI wrappers
-  db/                          Drizzle ORM + SQLite
-  services/                    grave, session, memory, mmx, skills
+  db/                          Drizzle schema + additive SQLite migrations
+  services/                    Domain workflows + mmx boundary
 
 src/client/                    # React (Vite)
+  api/client.ts                Typed JSON, multipart, and SSE transport
   app.tsx                      Canvas + brand overlay
   main.tsx                     Entry
   store/store.ts               Zustand
   hooks/sound.ts               Audio (clicks, ambient drone, TTS)
   hooks/suggestions.ts         Command autocomplete
-  components/canvas/scene.tsx  R3F scene + Terminal (Html, transform)
+  components/canvas/scene.tsx  R3F scene + readable Html-layer Terminal
   components/canvas/grave.tsx  3D tombstone
   components/canvas/ghost.tsx  3D floating ghost
   components/ui/terminal.tsx   Single CLI — /slash, SSE streaming, ambient
@@ -49,6 +55,8 @@ src/client/                    # React (Vite)
 skills/                        12 persona SKILL.md files
 docs/api/                      API reference
 docs/story/                    Product definition
+docs/ui/                       UI design rules
+docs/roadmap.md                Delivery status and priorities
 ```
 
 ## Visual
@@ -57,6 +65,6 @@ Pure monochrome. Black `#000`, white `#fff`, dim `#888`. JetBrains Mono everywhe
 
 ## Interaction
 
-Terminal in 3D scene at grave position. `/` for command palette with arrow-key nav.
-- `/list` `/bury` `/summon <id>` `/help` `/clear` `/quit`
+Terminal in the 3D Html layer. `/` opens the command palette with arrow-key navigation.
+- `/list` `/bury` `/summon <id>` `/dream <id>` `/dreams <id>` `/help` `/clear` `/quit`
 - Click tombstone → camera focus → terminal appears. Ghost replies stream via SSE.

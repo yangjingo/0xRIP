@@ -1,11 +1,71 @@
 # 0xRIP
 
-Digital graveyard. Bury memories, summon data souls, explore a 3D memorial world.
+Files preserve evidence. 0xRIP creates a place to return to: bury memories, summon data souls, and revisit what remains through a monochrome 3D terminal.
+
+> Experimental project. A “soul” is an AI-generated persona built from the memories and profile supplied to it; it is not the represented person.
+>
+> Runtime state is persisted locally, but inference is not local: conversation context and media prompts are sent to MiniMax for processing.
+
+## Run Locally
+
+Prerequisites: [Bun](https://bun.sh) and the MiniMax `mmx` CLI.
 
 ```bash
-cd backend && bun install && bun run dev   # :8000
-cd frontend && bun install && bun run dev  # :5173
-npm install -g mmx-cli && mmx auth login --api-key <key>
+bun install
+npm install -g mmx-cli
+mmx auth login --api-key <key>
 ```
 
-[Bun](https://bun.sh) + [MiniMax M2.7](https://platform.minimaxi.com) + [React](https://react.dev) + [Three.js](https://threejs.org). Apache-2.0.
+Copy `.env.example` to `.env` and set the text-agent credential:
+
+```dotenv
+MINIMAX_CN_API_KEY=<minimax-api-key>
+```
+
+Start the API and web client in separate terminals:
+
+```bash
+bun run dev   # Bun API: http://localhost:8000
+bun run web   # Vite UI: http://localhost:5173
+```
+
+The server creates `.rip/` automatically. `ANTHROPIC_API_KEY` remains a compatibility fallback for existing local environments.
+
+Before submitting changes, run `bun run check` for client/server/test types, Bun tests, and the production build. For visible changes, run `bun run test:visual`; its TypeScript Playwright harness verifies seven ritual states at desktop and mobile sizes.
+
+## Core Experience
+
+The interface is one terminal inside a Three.js graveyard. Type `/` to discover commands.
+
+| Command | Action |
+| --- | --- |
+| `/bury` | Create a grave from identity, media, and persona choices |
+| `/summon <id>` | Open a streaming conversation with a grave |
+| `/dream <id>` | Generate a video dream from stored memories |
+| `/dreams <id>` | List dream status and result URLs |
+| `/list` | List graves and generated-media markers |
+| `/help`, `/clear` | Discover commands or clear terminal output |
+| `/quit` | Close the current summon channel and return to command mode |
+
+## Why It Stands Out
+
+- **A place, not a profile:** identity, memory, media, and presence gather around one grave.
+- **A ritual, not a dashboard:** camera, terminal, streaming, sound, and silence form one deliberate encounter.
+- **Multimodal memory, not a demo reel:** photos become remembered descriptions, epitaphs become memorial media, and accumulated traces become dreams.
+- **Honest continuity:** the project remembers across visits without claiming that a generated persona is the original person.
+
+## Architecture
+
+- `src/shared/` — Zod wire contracts and the single terminal command inventory
+- `src/server/` — thin Bun composition, grouped routes, workflow services, SQLite, and the Pi-powered MiniMax agent
+- `src/client/api/` — typed JSON, multipart, and SSE transport boundary
+- `src/client/` — React Three Fiber world, ritual feature models, Zustand, audio, and terminal UI
+- `tests/` — contract, architecture, migration, adapter, and Pi Agent tests
+- `skills/` — runtime persona definitions
+- `.rip/` — local memories and generated media; never commit this directory
+
+## Documentation
+
+Start with the [documentation index](docs/README.md). Product intent lives in [Product Story](docs/story/story.md), the behavior-preserving architecture work in the [Refactor Plan](docs/refactor.md), visual rules in [UI Design](docs/ui/DESIGN.md), delivery status in the [Roadmap](docs/roadmap.md), and provider details in [MiniMax Integration](docs/api/minimax.md).
+
+Licensed under Apache-2.0.

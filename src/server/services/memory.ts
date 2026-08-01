@@ -21,11 +21,12 @@ import { join } from 'node:path';
 import { db, eq, and } from '../db/client';
 import { sessions, memories } from '../db/schema';
 import { generateHexId } from '../types';
+import { RIP_DIR } from '../runtime/paths';
 
 // ── Path constants ─────────────────────────────────────────
 
 // import.meta.dir is .../src/server/services, .rip/ is at project root
-export const RIP_DIR: string = join(import.meta.dir, '..', '..', '..', '.rip');
+export { RIP_DIR } from '../runtime/paths';
 
 // ── Path helpers ───────────────────────────────────────────
 

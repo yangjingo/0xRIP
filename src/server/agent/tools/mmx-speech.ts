@@ -5,17 +5,10 @@
  */
 
 import { runMmx } from '../../services/mmx.js';
-
-export interface AgentTool {
-  name: string;
-  description: string;
-  input_schema: {
-    type: 'object';
-    properties: Record<string, any>;
-    required: string[];
-  };
-  handler: (input: Record<string, any>) => Promise<string>;
-}
+import { RIP_DIR } from '../../runtime/paths';
+import { mkdir } from 'node:fs/promises';
+import { join } from 'node:path';
+import type { GhostTool } from './types';
 
 /**
  * Generate a random hex string for file naming.
@@ -28,7 +21,7 @@ function randomHex(length: number): string {
     .slice(0, length);
 }
 
-export const speechTool: AgentTool = {
+export const speechTool: GhostTool = {
   name: 'synthesize_speech',
   description:
     'Synthesize speech from text using MiniMax TTS. Returns the file path of the generated audio.',
@@ -49,13 +42,15 @@ export const speechTool: AgentTool = {
     required: ['text'],
   },
 
-  async handler(input: Record<string, any>): Promise<string> {
+  async handler(input): Promise<string> {
     const { text, voice } = input as {
       text: string;
       voice?: string;
     };
 
-    const outputPath = `.rip/speech/${randomHex(16)}.mp3`;
+    const directory = join(RIP_DIR, 'speech');
+    await mkdir(directory, { recursive: true });
+    const outputPath = join(directory, `${randomHex(16)}.mp3`);
 
     const args = [
       'speech',

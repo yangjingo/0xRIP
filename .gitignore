@@ -3,7 +3,6 @@
 
 # Node / Bun
 node_modules/
-bun.lock
 
 # Database
 *.db
@@ -31,3 +30,5 @@ music_*.mp3
 # Build output
 dist/
 .gstack/
+
+.vercel

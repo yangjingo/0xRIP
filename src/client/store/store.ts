@@ -1,21 +1,11 @@
 import { create } from 'zustand'
+import type { Grave } from '../../shared/contracts'
 
-export interface Grave {
-  id: string;
-  name: string;
-  epitaph: string;
-  date: string;
-  skillType?: string;
-  position: [number, number, number];
-  videoUrl?: string;
-  videoStatus?: 'none' | 'processing' | 'completed' | 'failed';
-  voiceId?: string;
-  requiemUrl?: string;
-  memorialImageUrl?: string;
-  photos?: { url: string; description: string }[];
-}
+export type { Grave } from '../../shared/contracts'
 
 interface AppState {
+  ritualStage: 'arrive' | 'bury' | 'summon' | 'dream' | 'leave';
+  setRitualStage: (stage: AppState['ritualStage']) => void;
   // Graveyard
   graves: Grave[];
   setGraves: (graves: Grave[]) => void;
@@ -23,22 +13,18 @@ interface AppState {
   selectGrave: (grave: Grave | null) => void;
 
   // Chat
-  isChatOpen: boolean;
-  setChatOpen: (open: boolean) => void;
   sessionId: string | null;
   setSessionId: (id: string | null) => void;
-  clearMessages: () => void;
 }
 
 export const useStore = create<AppState>((set) => ({
+  ritualStage: 'arrive',
+  setRitualStage: (ritualStage) => set({ ritualStage }),
   graves: [],
   setGraves: (graves) => set({ graves }),
   selectedGrave: null,
   selectGrave: (grave) => set({ selectedGrave: grave }),
 
-  isChatOpen: false,
-  setChatOpen: (open) => set({ isChatOpen: open }),
   sessionId: null,
   setSessionId: (id) => set({ sessionId: id }),
-  clearMessages: () => {},
 }))

@@ -1,16 +1,10 @@
 import { forwardRef } from 'react'
 import { Html } from '@react-three/drei'
 import { useStore } from '../../store/store'
+import type { Grave as GraveData } from '../../store/store'
 import * as THREE from 'three'
 
-interface GraveProps {
-  data: {
-    id: string;
-    name: string;
-    epitaph: string;
-    position: [number, number, number];
-  };
-}
+interface GraveProps { data: GraveData }
 
 export const Grave = forwardRef<THREE.Group, GraveProps>(({ data }, ref) => {
   const { selectedGrave, selectGrave } = useStore()

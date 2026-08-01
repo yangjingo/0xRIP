@@ -6,19 +6,12 @@
  */
 
 import { runMmx } from '../../services/mmx.js';
+import { RIP_DIR } from '../../runtime/paths';
+import { mkdir } from 'node:fs/promises';
+import { join } from 'node:path';
+import type { GhostTool } from './types';
 
-export interface AgentTool {
-  name: string;
-  description: string;
-  input_schema: {
-    type: 'object';
-    properties: Record<string, any>;
-    required: string[];
-  };
-  handler: (input: Record<string, any>) => Promise<string>;
-}
-
-export const musicTool: AgentTool = {
+export const musicTool: GhostTool = {
   name: 'generate_music',
   description:
     'Generate AI music from a text prompt. Optionally provide lyrics or request an instrumental track. Returns the file path or URL of the generated audio.',
@@ -43,7 +36,7 @@ export const musicTool: AgentTool = {
     required: ['prompt'],
   },
 
-  async handler(input: Record<string, any>): Promise<string> {
+  async handler(input): Promise<string> {
     const { prompt, lyrics, instrumental } = input as {
       prompt: string;
       lyrics?: string;
@@ -60,7 +53,9 @@ export const musicTool: AgentTool = {
       args.push('--instrumental');
     }
 
-    const outPath = `output-${Date.now()}.mp3`;
+    const directory = join(RIP_DIR, 'music');
+    await mkdir(directory, { recursive: true });
+    const outPath = join(directory, `output-${Date.now()}.mp3`);
     args.push('--out', outPath);
 
     const result = await runMmx(args, { timeout: 120_000 });

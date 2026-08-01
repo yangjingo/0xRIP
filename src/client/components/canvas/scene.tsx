@@ -66,16 +66,9 @@ export const Scene = () => {
         <Grave key={grave.id} data={grave} />
       ))}
 
-      {/* Terminal — anchored to selected grave in 3D space */}
-      <Html
-        position={selectedGrave
-          ? [selectedGrave.position[0], selectedGrave.position[1] + 1, selectedGrave.position[2] + 3.5]
-          : [0, 3, 10]}
-        transform distanceFactor={21}
-        occlude={false} zIndexRange={[50, 0]}
-        style={{ pointerEvents: 'auto' }}
-      >
-        <div style={{ width: 880 }}>
+      {/* Terminal remains in the Three Html layer, anchored for legibility. */}
+      <Html fullscreen zIndexRange={[50, 0]} style={{ pointerEvents: 'none' }}>
+        <div className="terminal-stage">
           <Terminal />
         </div>
       </Html>

@@ -8,6 +8,7 @@
 
 import { readFile, readdir } from 'node:fs/promises';
 import { join } from 'node:path';
+import { SKILLS_DIR } from '../runtime/paths';
 
 export interface SkillMeta {
   slug: string;
@@ -23,7 +24,6 @@ export interface SkillMeta {
 
 // ── Path ───────────────────────────────────────────────────
 
-const SKILLS_DIR = join(import.meta.dir, '..', '..', '..', 'skills');
 
 // ── Category mapping ───────────────────────────────────────
 
