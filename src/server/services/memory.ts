@@ -25,7 +25,6 @@ import { RIP_DIR } from '../runtime/paths';
 
 // ── Path constants ─────────────────────────────────────────
 
-// import.meta.dir is .../src/server/services, .rip/ is at project root
 export { RIP_DIR } from '../runtime/paths';
 
 // ── Path helpers ───────────────────────────────────────────

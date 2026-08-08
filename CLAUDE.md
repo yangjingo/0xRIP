@@ -13,7 +13,7 @@
 
 **0xRIP** — digital graveyard. Bury memories, summon data souls via MiniMax M2.7, explore a 3D memorial world. Pure monochrome ASCII terminal aesthetic.
 
-The behavior-preserving architecture pass in `docs/refactor.md` is implemented. Preserve its command, HTTP, persistence, provider, and visual compatibility gates in future work.
+The behavior-preserving architecture pass in `docs/refactor.md` is implemented. `docs/architecture.md` is authoritative for the current structure, and `docs/known-limitations.md` tracks defects. Preserve the refactor record's command, HTTP, persistence, provider, and visual compatibility gates in future work.
 
 ## Quick Start
 
@@ -26,6 +26,8 @@ npm install -g mmx-cli && mmx auth login --api-key <key>
 ```
 
 ## Architecture
+
+Current flows, ownership, deployment, and verification are documented in `docs/architecture.md`. The source map is:
 
 ```
 src/shared/                    # Wire schemas + command inventory
@@ -50,12 +52,15 @@ src/client/                    # React (Vite)
   components/canvas/scene.tsx  R3F scene + readable Html-layer Terminal
   components/canvas/grave.tsx  3D tombstone
   components/canvas/ghost.tsx  3D floating ghost
-  components/ui/terminal.tsx   Single CLI — /slash, SSE streaming, ambient
+  components/ui/terminal.tsx   Rendered terminal shell
+  features/                    Terminal dispatch and burial/summon/dream effects
 
 skills/                        12 persona SKILL.md files
 docs/api/                      API reference
 docs/story/                    Product definition
 docs/ui/                       UI design rules
+docs/architecture.md           Current implementation architecture
+docs/known-limitations.md      Evidence-backed defect register
 docs/roadmap.md                Delivery status and priorities
 ```
 

@@ -1,6 +1,6 @@
-# Behavior-Preserving Refactor Plan
+# Behavior-Preserving Refactor Record
 
-Status: implemented; automated verification is maintained by `bun run check`. Scope: architecture and quality only; no new product functionality.
+Status: implemented. This is the historical migration record and compatibility contract, not the current architecture reference. See [`architecture.md`](architecture.md) for the deployed structure and [`known-limitations.md`](known-limitations.md) for remaining defects. Automated verification is maintained by `bun run check`.
 
 ## Decision
 
@@ -18,9 +18,9 @@ This is not a forced state machine. `REMEMBER` is background continuity, and exi
 
 Keep the Bun/React monorepo, MiniMax integration, SQLite data, persona skills, terminal commands, HTTP contracts, and monochrome 3D language. Replace large mixed-responsibility files with a small set of explicit boundaries. Work phase by phase; every phase must leave the application runnable.
 
-## Why Refactor Now
+## Why the Refactor Was Needed
 
-The observations in this section record the pre-refactor baseline; they are retained as rationale for the resulting boundaries.
+The observations in this section record the pre-refactor baseline; they are retained as rationale for the resulting boundaries and do not describe current files.
 
 The current implementation proves the experience, but its boundaries no longer match the product:
 

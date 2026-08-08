@@ -64,16 +64,10 @@ The interface is one terminal inside a Three.js graveyard. Type `/` to discover 
 
 ## Architecture
 
-- `src/shared/` — Zod wire contracts and the single terminal command inventory
-- `src/server/` — thin Bun composition, grouped routes, workflow services, SQLite, and the Pi-powered MiniMax agent
-- `src/client/api/` — typed JSON, multipart, and SSE transport boundary
-- `src/client/` — React Three Fiber world, ritual feature models, Zustand, audio, and terminal UI
-- `tests/` — contract, architecture, migration, adapter, and Pi Agent tests
-- `skills/` — runtime persona definitions
-- `.rip/` — local memories and generated media; never commit this directory
+The browser talks to a Bun API through typed JSON, multipart, and SSE transport. The API owns SQLite, Markdown/media files, the Pi-powered MiniMax text agent, and five `mmx-cli` media adapters. See [Current Architecture](docs/architecture.md) for module boundaries, core flows, persistence ownership, deployment, and verification evidence. Production risks and incomplete behavior are tracked in [Known Implementation Limitations](docs/known-limitations.md).
 
 ## Documentation
 
-Start with the [documentation index](docs/README.md). Product intent lives in [Product Story](docs/story/story.md), the behavior-preserving architecture work in the [Refactor Plan](docs/refactor.md), visual rules in [UI Design](docs/ui/DESIGN.md), delivery status in the [Roadmap](docs/roadmap.md), and provider details in [MiniMax Integration](docs/api/minimax.md).
+Start with the [documentation index](docs/README.md). Product intent lives in [Product Story](docs/story/story.md), implementation in [Current Architecture](docs/architecture.md), defects in [Known Implementation Limitations](docs/known-limitations.md), migration history in the [Refactor Record](docs/refactor.md), visual rules in [UI Design](docs/ui/DESIGN.md), delivery status in the [Roadmap](docs/roadmap.md), and provider details in [MiniMax Integration](docs/api/minimax.md).
 
 Licensed under Apache-2.0.

@@ -1,6 +1,6 @@
 # 0xRIP Roadmap
 
-Updated 2026-08-01. The behavior-preserving architecture pass in the [refactor plan](refactor.md) is implemented; the current priority is verification and review.
+Updated 2026-08-08. The behavior-preserving architecture pass in the [refactor record](refactor.md) is implemented. The current priority is production hardening based on the [known limitations register](known-limitations.md).
 
 ## Shipped Product Surface
 
@@ -45,6 +45,15 @@ Deferral is not cancellation. These ideas return to prioritization only after th
 | Data compatibility | `tests/unit/migrations.test.ts` |
 | Dependency boundaries | `tests/architecture/boundaries.test.ts` |
 | Visual review | `docs/qa/visual-baseline.md` |
+
+## Current Hardening Order
+
+1. Protect the public API with authentication, authorization, quotas, and restricted CORS.
+2. Replace filesystem paths in wire responses with an authenticated media-delivery boundary.
+3. Validate session ownership/path components and make promotion/deletion data-safe.
+4. Make media/dream jobs durable and observable, then expand staging verification.
+
+Evidence, impact, and remediation boundaries are maintained in [`known-limitations.md`](known-limitations.md), not duplicated here.
 
 ## Definition of Done
 

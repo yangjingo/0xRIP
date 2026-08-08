@@ -6,6 +6,12 @@ import { fileURLToPath } from 'node:url'
 const root = fileURLToPath(new URL('../..', import.meta.url))
 const dataDir = await mkdtemp(join(tmpdir(), '0xrip-persistence-'))
 
+// The smoke test owns both ends of this loopback connection. Do not let a
+// developer or CI proxy intercept health checks and API requests.
+process.env.NO_PROXY = [process.env.NO_PROXY, '127.0.0.1', 'localhost']
+  .filter(Boolean)
+  .join(',')
+
 const reservation = Bun.serve({
   port: 0,
   fetch: () => new Response('reserved'),
@@ -24,25 +30,40 @@ function startApi() {
       RIP_DB_PATH: join(dataDir, '0xrip.db'),
       MMX_CONFIG_DIR: join(dataDir, 'mmx'),
     },
-    stdout: 'ignore',
-    stderr: 'ignore',
+    stdout: 'pipe',
+    stderr: 'pipe',
   })
 }
 
-async function waitForHealth() {
+type ApiProcess = ReturnType<typeof startApi>
+
+async function processFailure(process: ApiProcess) {
+  const [stdout, stderr] = await Promise.all([
+    new Response(process.stdout).text(),
+    new Response(process.stderr).text(),
+  ])
+  return [stdout, stderr].filter(Boolean).join('\n').trim()
+}
+
+async function waitForHealth(process: ApiProcess) {
+  let lastObservation = 'no response'
   for (let attempt = 0; attempt < 50; attempt += 1) {
+    if (process.exitCode !== null) {
+      throw new Error(`API exited before becoming healthy: ${await processFailure(process)}`)
+    }
     try {
       const response = await fetch(`http://127.0.0.1:${port}/health`)
       if (response.ok) return
-    } catch {
-      // The child is still starting.
+      lastObservation = `HTTP ${response.status}`
+    } catch (error) {
+      lastObservation = error instanceof Error ? error.message : String(error)
     }
     await Bun.sleep(100)
   }
-  throw new Error('API did not become healthy')
+  throw new Error(`API did not become healthy before the 5 second deadline: ${lastObservation}`)
 }
 
-async function stopApi(process: ReturnType<typeof startApi>) {
+async function stopApi(process: ApiProcess) {
   process.kill()
   await process.exited
 }
@@ -50,7 +71,7 @@ async function stopApi(process: ReturnType<typeof startApi>) {
 let api = startApi()
 
 try {
-  await waitForHealth()
+  await waitForHealth(api)
   const createdResponse = await fetch(`http://127.0.0.1:${port}/api/graves`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
@@ -65,7 +86,7 @@ try {
 
   await stopApi(api)
   api = startApi()
-  await waitForHealth()
+  await waitForHealth(api)
 
   const persistedResponse = await fetch(
     `http://127.0.0.1:${port}/api/graves/${created.id}`,

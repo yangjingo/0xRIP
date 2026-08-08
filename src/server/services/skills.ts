@@ -1,9 +1,9 @@
 /**
  * Skill loader for 0xRIP.
  *
- * Scans backend/skills/ for SKILL.md files and extracts
- * frontmatter metadata. Used by the burial wizard (skill type selector)
- * and the ghost agent (persona routing).
+ * Scans the configured skills directory for SKILL.md files and extracts
+ * frontmatter metadata. Used by the burial ritual (skill type selector)
+ * and the ghost agent (persona context).
  */
 
 import { readFile, readdir } from 'node:fs/promises';
@@ -22,9 +22,6 @@ export interface SkillMeta {
   relationType: 'human' | 'ai' | 'self';
 }
 
-// ── Path ───────────────────────────────────────────────────
-
-
 // ── Category mapping ───────────────────────────────────────
 
 const CATEGORY_MAP: Record<string, { category: string; relationType: 'human' | 'ai' | 'self' }> = {
@@ -39,7 +36,6 @@ const CATEGORY_MAP: Record<string, { category: string; relationType: 'human' | '
   yourself: { category: 'Yourself / 自己', relationType: 'self' },
   'digital-life': { category: 'Digital Life / 数字人生', relationType: 'self' },
   immortal: { category: 'Immortal / 永生', relationType: 'ai' },
-  pua: { category: 'PUA / 压力驱动', relationType: 'ai' },
   nopua: { category: 'NoPUA / 反PUA', relationType: 'ai' },
 };
 

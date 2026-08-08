@@ -1,5 +1,18 @@
 # Changelog
 
+## Unreleased — 2026-08-08
+
+### Architecture and deployment
+- Modularized the Bun API into composition, route, service, agent, database, and runtime-path boundaries.
+- Centralized shared wire schemas, terminal commands, client transport, and ritual feature hooks.
+- Added persistent Render deployment, production mmx authentication, and restart-persistence verification.
+- Added contract, architecture, migration, adapter, Pi agent, and deterministic visual tests.
+
+### Documentation cleanup
+- Added a current-state architecture reference and an evidence-backed implementation limitation register.
+- Removed the unmaintained v0.3 presentation deck and its unused legacy logo asset.
+- Removed stale skill-loader mappings/comments and made the persistence smoke test proxy-safe with actionable child-process diagnostics.
+
 ## v0.3.0 — 2026-05-23
 
 ### Merged
