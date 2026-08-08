@@ -1,5 +1,5 @@
 import { forwardRef } from 'react'
-import { Html } from '@react-three/drei'
+import { useThree } from '@react-three/fiber'
 import { useStore } from '../../store/store'
 import type { Grave as GraveData } from '../../store/store'
 import * as THREE from 'three'
@@ -8,6 +8,7 @@ interface GraveProps { data: GraveData }
 
 export const Grave = forwardRef<THREE.Group, GraveProps>(({ data }, ref) => {
   const { selectedGrave, selectGrave } = useStore()
+  const canvas = useThree((state) => state.gl.domElement)
   const isSelected = selectedGrave?.id === data.id
 
   return (
@@ -15,8 +16,8 @@ export const Grave = forwardRef<THREE.Group, GraveProps>(({ data }, ref) => {
       ref={ref}
       position={data.position}
       onClick={(e) => { e.stopPropagation(); selectGrave(data) }}
-      onPointerOver={(e) => { e.stopPropagation(); document.body.style.cursor = 'pointer' }}
-      onPointerOut={() => { document.body.style.cursor = 'auto' }}
+      onPointerOver={(e) => { e.stopPropagation(); canvas.style.cursor = 'pointer' }}
+      onPointerOut={() => { canvas.style.cursor = 'default' }}
     >
       {/* Body — dark slab */}
       <mesh position={[0, 1.75, 0]} castShadow receiveShadow>

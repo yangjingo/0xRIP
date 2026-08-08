@@ -1,7 +1,7 @@
 import { desc } from 'drizzle-orm'
 import { db, eq } from '../db/client'
 import { dreams, memories, type graves } from '../db/schema'
-import { generateHexId } from '../types'
+import { generateHexId } from '../runtime/ids'
 import { runMmxJson } from './mmx'
 
 type GraveRow = typeof graves.$inferSelect

@@ -1,4 +1,4 @@
-import { CreateGraveRequestSchema, UpdateGraveRequestSchema, rowToGrave } from '../../types'
+import { CreateGraveRequestSchema, UpdateGraveRequestSchema, rowToGrave } from '../../../shared/contracts'
 import { createGrave, deleteGrave, ensureDefaultGrave, getGrave, listGraves, updateGrave } from '../../services/grave'
 import { addGravePhoto, listGraveMemories, setGraveVoice } from '../../services/grave-assets'
 import { readProfile, writeProfile } from '../../services/memory'

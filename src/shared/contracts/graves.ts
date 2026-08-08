@@ -15,33 +15,6 @@ export interface Grave {
   photos?: Array<{ url: string; description: string }>
 }
 
-export interface SessionInfo {
-  id: string
-  grave_id: string
-  started_at: string | null
-  ended_at: string | null
-  memory_count: number
-}
-
-export interface ChatResponse {
-  reply: string
-  role: string
-  session_id: string
-}
-
-export interface Dream {
-  id: string
-  prompt: string
-  videoUrl?: string | null
-  status: 'generating' | 'completed' | 'failed'
-  createdAt: string | null
-}
-
-export const ChatRequestSchema = z.object({
-  message: z.string().trim().min(1, 'Message cannot be empty'),
-  session_id: z.string().optional(),
-})
-
 export const CreateGraveRequestSchema = z.object({
   name: z.string().trim().min(1, 'Name is required').max(100),
   epitaph: z.string().trim().min(1, 'Epitaph is required').max(500),
@@ -58,28 +31,7 @@ export const UpdateGraveRequestSchema = CreateGraveRequestSchema.pick({
   date: true,
 }).partial()
 
-export const PromoteRequestSchema = z.object({ session_id: z.string().optional() })
-
-export const GenerateImageRequestSchema = z.object({
-  prompt: z.string().trim().min(1, 'Prompt is required'),
-  aspect_ratio: z.enum(['1:1', '16:9', '9:16', '4:3', '3:4']).optional(),
-})
-
-export const GenerateSpeechRequestSchema = z.object({
-  text: z.string().trim().min(1, 'Text is required').max(5000),
-  voice: z.string().optional(),
-})
-
-export const GenerateVideoRequestSchema = z.object({
-  prompt: z.string().trim().min(1, 'Prompt is required').max(2000),
-})
-
-export type ChatRequest = z.infer<typeof ChatRequestSchema>
 export type CreateGraveRequest = z.infer<typeof CreateGraveRequestSchema>
-export type PromoteRequest = z.infer<typeof PromoteRequestSchema>
-export type GenerateImageRequest = z.infer<typeof GenerateImageRequestSchema>
-export type GenerateSpeechRequest = z.infer<typeof GenerateSpeechRequestSchema>
-export type GenerateVideoRequest = z.infer<typeof GenerateVideoRequestSchema>
 
 export interface GraveRecord {
   id: string

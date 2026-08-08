@@ -7,7 +7,7 @@ Updated 2026-08-08. This document describes the code that is deployed from `main
 0xRIP is a two-process Bun/TypeScript application:
 
 ```text
-Browser (React + React Three Fiber)
+Browser (React + React Three Fiber, one WebGL canvas)
         |
         | JSON, multipart, SSE
         v
@@ -26,7 +26,7 @@ The browser is stateless across reloads except for data reloaded from the API. T
 - `src/server/app.ts` is the HTTP composition root. It creates the default ghost agent, merges injectable route dependencies used by tests, handles CORS/health/not-found responses, and dispatches to four route groups.
 - `scripts/start.ts` is the production launcher. It authenticates `mmx-cli` from the configured API key before importing the server entry.
 - `render.yaml` deploys the API with one persistent volume. `RIP_DATA_DIR`, `RIP_DB_PATH`, and `MMX_CONFIG_DIR` all point at `/var/data` in production.
-- Vite builds the React client for static hosting. `VITE_API_URL` selects the API origin; local development defaults to `http://localhost:8000`.
+- Vite builds the React client for static hosting. `VITE_API_URL` selects the API origin; local development defaults to `http://localhost:8000`. All visible UI is rendered inside one Three.js/WebGL canvas; React only composes the scene and input adapters.
 
 Module imports currently instantiate the SQLite connection and run migrations eagerly. Dependency injection exists at the route boundary, not at the database or provider boundary.
 
@@ -34,18 +34,25 @@ Module imports currently instantiate the SQLite connection and run migrations ea
 
 | Boundary | Current responsibility | May depend on |
 | --- | --- | --- |
-| `src/shared/` | Zod request schemas, API-facing types, row-to-wire mapping, terminal command inventory | Zod and platform-neutral code only |
+| `src/shared/contracts/` | Domain-split Zod request schemas, API-facing types, and row-to-wire mapping | Zod and platform-neutral code only |
+| `src/shared/commands.ts` | Terminal command inventory and parsing | Platform-neutral code only |
 | `src/client/api/` | API origin, JSON/multipart requests, SSE decoding, public client errors | Shared contracts |
-| `src/client/features/` | Burial, summon, dream, and terminal ritual state/effects | Client API, sound boundary, shared types |
-| `src/client/components/` | Terminal rendering and React Three Fiber scene objects | Feature hooks and client store |
+| `src/client/features/` | Burial, summon, dream, terminal state, and the CanvasTexture terminal renderer | Client API, sound boundary, shared types, Three.js |
+| `src/client/components/canvas/` | React Three Fiber world objects and scene composition | Feature rendering and client store |
 | `src/client/store/` | Grave collection and cross-scene selection/speaking state | Shared types |
 | `src/server/http/` | Path/method matching, transport validation, public response shapes, SSE framing | Services and shared contracts |
-| `src/server/services/` | Grave, asset, session, memory, promotion, dream, media, and skill workflows | Database, filesystem, provider adapter |
+| `src/server/services/` | Grave, asset, session, promotion, dream, media, skill, and split filesystem/SQLite memory workflows | Database, filesystem, provider adapter |
 | `src/server/agent/` | Prompt/context assembly and bounded Pi tool loop | Services plus Pi SDK |
 | `src/server/db/` | Drizzle schema, SQLite connection, additive startup migrations | Bun SQLite and runtime paths |
 | `src/server/runtime/` | Project, data, database, and skill paths | Environment and Node path APIs |
 
-The executable architecture tests enforce four rules: the process entry stays small, HTTP routes do not import storage/providers directly, browser `fetch` calls stay in `client/api`, and shared code does not import client or server modules.
+The executable architecture tests enforce that the process entry stays small, HTTP routes do not import storage/providers directly, browser `fetch` calls stay in `client/api`, shared code does not import client or server modules, and the visible client surface remains a single WebGL canvas without DOM overlays.
+
+## WebGL Client Surface
+
+`app.tsx` mounts one React Three Fiber `Canvas`. The world camera renders graves, ghost, lighting, grid, fog, and post-processing. `features/terminal/webgl-terminal.tsx` mounts a HUD plane in the same WebGL context; `terminal-texture.ts` paints terminal chrome, text, prompts, suggestions, signal state, and ritual markers into an offscreen canvas that becomes a Three.js `CanvasTexture`.
+
+Keyboard, paste, wheel, and file-selection adapters remain browser APIs, but they produce no visible DOM controls. A read-only `window.__RIP_WEBGL__` state bridge exists for deterministic Playwright assertions; it is not a second interface or a persistence layer.
 
 ## HTTP Surface
 
@@ -98,7 +105,7 @@ The dream service samples up to twenty recent long-term memories plus stored pho
 | SQLite `sessions` | session/promotion services | Conversation lifecycle |
 | SQLite `memories` | asset/memory/promotion services | Promoted exchanges and image descriptions |
 | SQLite `dreams` | dream service | Prompt, provider task, status, result URL, source IDs |
-| Filesystem | memory, asset, and media services | Profiles, session exchanges/summaries, memory index, uploads, generated audio |
+| Filesystem | `services/memory/files.ts`, asset, and media services | Profiles, session exchanges/summaries, memory index, uploads, generated audio |
 | `skills/*/SKILL.md` | skill loader | Markdown injected verbatim as persona context; the current files mix authoring skills and runtime personas (LIM-13) |
 
 Startup migrations create missing tables and add the four post-v0.3 grave media columns without resetting existing data. The schema has foreign keys enabled and uses WAL mode.
@@ -112,6 +119,6 @@ Startup migrations create missing tables and add the four post-v0.3 grave media 
 
 ## Verification
 
-`bun run check` is the automated gate: three TypeScript projects, 65 Bun tests, and a Vite production build. `bun run test:persistence` exercises process-restart persistence. `bun run test:visual` exercises seven deterministic UI states at desktop and mobile viewports.
+`bun run check` is the automated gate for three TypeScript projects, Bun tests, and a Vite production build. `bun run test:persistence` exercises process-restart persistence. `bun run test:visual` exercises seven deterministic WebGL UI states at desktop and mobile viewports.
 
 This evidence protects current contracts; it does not prove production authentication, provider availability, media delivery, or operational recovery. Those gaps are tracked in [`known-limitations.md`](known-limitations.md).

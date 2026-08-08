@@ -1,3 +1,5 @@
+import { mediaApi } from '../api/client'
+
 // ── Sound engine: clicks, ambient drone, TTS ──────────────
 
 let audioCtx: AudioContext | null = null
@@ -119,4 +121,3 @@ export function stopRequiem() {
     if (requiemAudio) { requiemAudio.pause(); requiemAudio.src = ''; requiemAudio = null }
   } catch {}
 }
-import { mediaApi } from '../api/client'

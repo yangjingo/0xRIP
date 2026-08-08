@@ -1,9 +1,11 @@
-import { CameraControls, Html } from '@react-three/drei'
+import { CameraControls } from '@react-three/drei'
 import { EffectComposer, Bloom } from '@react-three/postprocessing'
+import { useThree } from '@react-three/fiber'
 import { useStore } from '../../store/store'
 import { useEffect, useRef } from 'react'
 import { Grave } from './grave'
-import { Terminal } from '../ui/terminal'
+import { Ghost } from './ghost'
+import { WebGLTerminal } from '../../features/terminal/webgl-terminal'
 
 const FloorGrid = () => {
   const size = 40; const step = 2
@@ -38,6 +40,8 @@ const Architecture = () => (
 
 export const Scene = () => {
   const { graves, selectedGrave } = useStore()
+  const activeCamera = useThree((state) => state.camera)
+  const worldCamera = useRef(activeCamera)
   const cameraControlRef = useRef<CameraControls>(null)
 
   useEffect(() => {
@@ -52,7 +56,7 @@ export const Scene = () => {
       <color attach="background" args={['#000000']} />
       <fogExp2 attach="fog" args={['#000000', 0.006]} />
 
-      <CameraControls ref={cameraControlRef} maxPolarAngle={Math.PI / 2.1} minDistance={15} maxDistance={200}
+      <CameraControls ref={cameraControlRef} camera={worldCamera.current} maxPolarAngle={Math.PI / 2.1} minDistance={15} maxDistance={200}
         dollySpeed={0.8} truckSpeed={0.6} azimuthRotateSpeed={0.5} polarRotateSpeed={0.5} />
 
       <ambientLight intensity={0.12} color="#222222" />
@@ -65,13 +69,9 @@ export const Scene = () => {
       {graves.map((grave) => (
         <Grave key={grave.id} data={grave} />
       ))}
+      <Ghost />
 
-      {/* Terminal remains in the Three Html layer, anchored for legibility. */}
-      <Html fullscreen zIndexRange={[50, 0]} style={{ pointerEvents: 'none' }}>
-        <div className="terminal-stage">
-          <Terminal />
-        </div>
-      </Html>
+      <WebGLTerminal />
 
       <EffectComposer>
         <Bloom luminanceThreshold={0.9} luminanceSmoothing={0.02} intensity={1.0} radius={0.3} />

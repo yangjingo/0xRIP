@@ -5,11 +5,30 @@ import { createServer, type ViteDevServer } from 'vite'
 
 const ROOT = join(import.meta.dirname, '..', '..')
 const BASELINE = join(import.meta.dirname, 'baseline')
+let webUrl = ''
 const GHOST_REPLY = 'I remember the first block, and the silence that followed.'
 const viewports = [
   { name: '1440x900', width: 1440, height: 900 },
   { name: '390x844', width: 390, height: 844 },
 ] as const
+
+interface WebGLDebugState {
+  mode: string
+  input: string
+  lines: string[]
+  signal: string
+  ritualStage: string
+  selectedGraveId?: string
+  speaking: boolean
+  suggestionsVisible: boolean
+  selectedSuggestion: number
+}
+
+declare global {
+  interface Window {
+    __RIP_WEBGL__?: WebGLDebugState
+  }
+}
 
 function startFixtureApi(): Promise<HttpServer> {
   const grave = {
@@ -68,6 +87,15 @@ function closeHttpServer(server: HttpServer) {
   })
 }
 
+async function readState(page: Page) {
+  return page.evaluate(() => window.__RIP_WEBGL__) as Promise<WebGLDebugState>
+}
+
+async function waitForState(page: Page, predicate: (state: WebGLDebugState) => boolean) {
+  await expect.poll(async () => predicate(await readState(page)), { timeout: 10_000 }).toBe(true)
+  return readState(page)
+}
+
 async function preparePage(page: Page) {
   await page.emulateMedia({ reducedMotion: 'reduce' })
   await page.addInitScript(`
@@ -76,21 +104,37 @@ async function preparePage(page: Page) {
       play() { return Promise.resolve(); }
       pause() {}
     };
+    window.AudioContext = class FixtureAudioContext {};
   `)
-  await page.goto('http://127.0.0.1:5173', { waitUntil: 'domcontentloaded' })
-  await page.addStyleTag({
-    content: '*,*::before,*::after{animation:none!important;transition:none!important}',
-  })
-  const terminal = page.getByRole('region', { name: '0xRIP terminal' })
-  await expect(terminal).toBeVisible()
-  return terminal
+  await page.goto(webUrl, { waitUntil: 'domcontentloaded' })
+  await page.waitForFunction(() => window.__RIP_WEBGL__?.signal === 'STABLE')
+  const application = page.getByRole('application', { name: '0xRIP WebGL terminal graveyard' })
+  await expect(application).toBeVisible()
+  await expect(page.locator('canvas')).toHaveCount(1)
+  await application.click({ position: { x: 4, y: 4 } })
+  return application
 }
 
-async function runCommand(page: Page, label: string, value: string) {
-  const input = page.getByLabel(label)
-  await input.fill(value)
-  await input.press('Escape')
-  await input.press('Enter')
+async function clearInput(page: Page) {
+  const state = await readState(page)
+  for (let index = 0; index < state.input.length; index += 1) {
+    await page.keyboard.press('Backspace')
+  }
+  await waitForState(page, (current) => current.input === '')
+}
+
+async function typeCommand(page: Page, value: string) {
+  await clearInput(page)
+  await page.keyboard.type(value)
+  await waitForState(page, (state) => state.input === value)
+}
+
+async function runCommand(page: Page, value: string) {
+  await typeCommand(page, value)
+  await page.keyboard.press('Escape')
+  await waitForState(page, (state) => !state.suggestionsVisible)
+  await page.keyboard.press('Enter')
+  await waitForState(page, (state) => state.input === '')
 }
 
 function captureErrors(page: Page, errors: string[]) {
@@ -113,20 +157,20 @@ async function checkBurial(
   const page = await context.newPage()
   await page.setViewportSize(viewport)
   captureErrors(page, errors)
-  const terminal = await preparePage(page)
-  await runCommand(page, 'Terminal command', '/bury')
-  await expect(page.getByLabel('Burial ritual response')).toBeVisible()
-  await expect(terminal).toHaveAttribute('data-mode', 'bury')
-  await expect(terminal).toContainText('BURIAL RITUAL')
-  await expect(page.locator('.ritual-arc .is-current')).toContainText('BURY')
+  await preparePage(page)
+  await runCommand(page, '/bury')
+  const state = await waitForState(page, (current) => (
+    current.mode === 'bury'
+    && current.ritualStage === 'bury'
+    && current.lines.some((line) => line.includes('BURIAL RITUAL'))
+  ))
+  expect(state.lines).toContain('BURIAL RITUAL')
   await capture(page, 'burial', name)
   await page.close()
 }
 
-async function checkViewport(
-  browser: Browser,
-  viewport: typeof viewports[number],
-) {
+async function checkViewport(browser: Browser, viewport: typeof viewports[number]) {
+  const mark = (state: string) => console.log(`[visual] ${viewport.name}: ${state}`)
   const context = await browser.newContext({
     viewport: { width: viewport.width, height: viewport.height },
     reducedMotion: 'reduce',
@@ -134,79 +178,79 @@ async function checkViewport(
   const page = await context.newPage()
   const errors: string[] = []
   captureErrors(page, errors)
-  const terminal = await preparePage(page)
+  await preparePage(page)
 
-  await expect(page.getByRole('heading', { name: '0xRIP' })).toBeVisible()
-  await expect(page.getByRole('navigation', { name: 'Ritual arc' })).toBeVisible()
-  await expect(page.locator('canvas')).toHaveCount(1)
-  await expect(terminal).toContainText('0xRIP — type / for commands.')
-  await expect(page.locator('.ritual-arc .is-current')).toContainText('ARRIVE')
+  let state = await readState(page)
+  expect(state.signal).toBe('STABLE')
+  expect(state.ritualStage).toBe('arrive')
+  expect(state.lines).toContain('0xRIP — type / for commands.')
   await capture(page, 'arrival', viewport.name)
+  mark('arrival')
 
-  const command = page.getByLabel('Terminal command')
-  await command.fill('/dr')
-  await expect(page.getByRole('listbox', { name: 'Command suggestions' })).toBeVisible()
-  await command.press('ArrowDown')
-  await command.press('Tab')
-  await expect(command).toHaveValue('/dreams ')
-  await command.fill('')
-  await runCommand(page, 'Terminal command', '/help')
-  await expect(terminal).toContainText('/summon <id>')
-  await runCommand(page, 'Terminal command', '/clear')
-  await expect(terminal.getByRole('log')).toBeEmpty()
+  await typeCommand(page, '/dr')
+  state = await waitForState(page, (current) => current.suggestionsVisible)
+  expect(state.suggestionsVisible).toBe(true)
+  await page.keyboard.press('ArrowDown')
+  await waitForState(page, (current) => current.selectedSuggestion === 1)
+  await page.keyboard.press('Tab')
+  state = await waitForState(page, (current) => current.input === '/dreams ')
+  expect(state.input).toBe('/dreams ')
+  await clearInput(page)
 
-  await page.waitForFunction(
-    () => document.querySelector('.signal-readout')?.textContent?.includes('STABLE'),
-  )
-  if (viewport.width >= 800) {
-    for (const [xOffset, yOffset] of [[0, 0], [-10, 0], [10, 0], [0, -12], [0, 12]]) {
-      await page.mouse.click(viewport.width / 2 + xOffset, viewport.height * 0.43 + yOffset)
-      await page.waitForTimeout(250)
-      if ((await terminal.innerText()).includes('Selected: 0xDEADBEEF')) break
-    }
-    await expect(terminal).toContainText('Selected: 0xDEADBEEF')
-  } else {
-    await runCommand(page, 'Terminal command', '/summon 0xDEADBEEF')
-    await expect(page.getByLabel('Message the summoned soul')).toBeVisible()
-    await expect(page.locator('.signal-readout')).toContainText('0xDEADBEEF')
-  }
+  await runCommand(page, '/help')
+  state = await waitForState(page, (current) => current.lines.some((line) => line.includes('/summon <id>')))
+  expect(state.lines.some((line) => line.includes('/summon <id>'))).toBe(true)
+  await runCommand(page, '/clear')
+  state = await waitForState(page, (current) => current.lines.length === 0)
+  expect(state.lines).toEqual([])
+  mark('commands')
+
+  await runCommand(page, '/summon 0xDEADBEEF')
+  state = await waitForState(page, (current) => (
+    current.mode === 'chat'
+    && current.selectedGraveId === '0xDEADBEEF'
+    && current.ritualStage === 'summon'
+  ))
+  expect(state.lines.some((line) => line.includes('Channel open: Satoshi [0xDEADBEEF]'))).toBe(true)
   await capture(page, 'selection', viewport.name)
-  if (viewport.width < 800) {
-    await runCommand(page, 'Message the summoned soul', '/quit')
-    await expect(page.getByLabel('Terminal command')).toBeVisible()
-    await runCommand(page, 'Terminal command', '/clear')
-  }
+  mark('selection')
 
   await checkBurial(context, viewport, viewport.name, errors)
-
-  await runCommand(page, 'Terminal command', '/summon 0xDEADBEEF')
-  await expect(page.getByLabel('Message the summoned soul')).toBeVisible()
-  await expect(terminal).toHaveAttribute('data-mode', 'chat')
-  await expect(terminal).toContainText('Channel open: Satoshi [0xDEADBEEF]')
-  await expect(page.locator('.ritual-arc .is-current')).toContainText('SUMMON')
+  mark('burial')
   await capture(page, 'summon', viewport.name)
 
-  await runCommand(page, 'Message the summoned soul', 'Do you remember?')
-  await expect(terminal).toContainText(GHOST_REPLY)
-  await expect(page.getByLabel('Ghost speaking')).toBeVisible()
+  await runCommand(page, 'Do you remember?')
+  state = await waitForState(page, (current) => (
+    current.lines.includes(GHOST_REPLY) && current.speaking
+  ))
+  expect(state.speaking).toBe(true)
   await capture(page, 'speaking', viewport.name)
+  mark('speaking')
 
-  await runCommand(page, 'Message the summoned soul', '/quit')
-  await expect(page.getByLabel('Terminal command')).toBeVisible()
-  await expect(terminal).toHaveAttribute('data-mode', 'cmd')
-  await expect(terminal).toContainText('Channel closed.')
-  await expect(page.locator('.ritual-arc .is-current')).toContainText('LEAVE')
+  await runCommand(page, '/quit')
+  state = await waitForState(page, (current) => (
+    current.mode === 'cmd'
+    && current.ritualStage === 'leave'
+    && current.lines.includes('Channel closed.')
+  ))
+  expect(state.selectedGraveId).toBe('0xDEADBEEF')
   await capture(page, 'quit', viewport.name)
+  mark('quit')
 
-  await runCommand(page, 'Terminal command', '/dream 0xDEADBEEF')
-  await expect(terminal).toContainText('Dream generating: 0xDREAM')
-  await runCommand(page, 'Terminal command', '/dreams 0xDEADBEEF')
-  await expect(terminal).toContainText('Dreams for 0xDEADBEEF:')
-  await expect(page.locator('.ritual-arc .is-current')).toContainText('DREAM')
+  await runCommand(page, '/dream 0xDEADBEEF')
+  await waitForState(page, (current) => current.lines.some((line) => line.includes('Dream generating: 0xDREAM')))
+  await runCommand(page, '/dreams 0xDEADBEEF')
+  state = await waitForState(page, (current) => (
+    current.ritualStage === 'dream'
+    && current.lines.some((line) => line.includes('Dreams for 0xDEADBEEF:'))
+  ))
+  expect(state.ritualStage).toBe('dream')
   await capture(page, 'dream', viewport.name)
+  mark('dream')
 
   expect(errors).toEqual([])
   await Promise.race([context.close(), new Promise((resolve) => setTimeout(resolve, 5_000))])
+  mark('complete')
 }
 
 async function main() {
@@ -218,12 +262,15 @@ async function main() {
     vite = await createServer({
       root: ROOT,
       logLevel: 'warn',
-      server: { host: '127.0.0.1', port: 5173, strictPort: true },
+      server: { host: '127.0.0.1', port: 0 },
     })
     await vite.listen()
+    const address = vite.httpServer?.address()
+    if (!address || typeof address === 'string') throw new Error('Visual Vite server did not expose a TCP port')
+    webUrl = `http://127.0.0.1:${address.port}`
     browser = await chromium.launch({ headless: true })
     for (const viewport of viewports) await checkViewport(browser, viewport)
-    console.log('visual checks passed: 7 ritual states × 2 TypeScript Playwright viewports')
+    console.log('visual checks passed: 7 WebGL ritual states × 2 TypeScript Playwright viewports')
   } finally {
     if (browser) await Promise.race([browser.close(), new Promise((resolve) => setTimeout(resolve, 5_000))])
     if (vite) await Promise.race([vite.close(), new Promise((resolve) => setTimeout(resolve, 5_000))])

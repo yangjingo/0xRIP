@@ -1,7 +1,6 @@
-import { useCallback, useEffect, useRef, useState, type KeyboardEvent } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { HELP_LINES } from '../../../shared/commands'
 import { startRequiem, stopRequiem, playEnter } from '../../hooks/sound'
-import { useSuggestions } from '../../hooks/suggestions'
 import { useStore } from '../../store/store'
 import { useBurialRitual } from '../burial/use-burial'
 import { useDreamRitual } from '../dreams/use-dreams'
@@ -16,6 +15,12 @@ import {
   type TerminalMode,
 } from './model'
 import { completeSuggestion, moveSuggestion } from './suggestions'
+import { useSuggestions } from './use-suggestions'
+
+export interface TerminalKeyEvent {
+  key: string
+  preventDefault(): void
+}
 
 export function useTerminalController() {
   const {
@@ -28,13 +33,12 @@ export function useTerminalController() {
   const [busy, setBusy] = useState(false)
   const [speaking, setSpeaking] = useState(false)
   const [mode, setMode] = useState<TerminalMode>('cmd')
-  const [scrolledUp, setScrolledUp] = useState(false)
-  const fileRef = useRef<HTMLInputElement>(null)
-  const outputRef = useRef<HTMLDivElement>(null)
-  const inputRef = useRef<HTMLInputElement>(null)
+  const [scrollOffset, setScrollOffset] = useState(0)
+  const [photoRequest, setPhotoRequest] = useState(0)
 
   const append = useCallback((...next: TerminalLine[]) => {
     setLines((current) => [...current, ...next])
+    setScrollOffset(0)
   }, [])
   const replaceLast = useCallback((line: TerminalLine) => {
     setLines((current) => current.length ? [...current.slice(0, -1), line] : [line])
@@ -43,7 +47,7 @@ export function useTerminalController() {
     setMode('cmd')
     setRitualStage('arrive')
   }, [setRitualStage])
-  const requestPhoto = useCallback(() => fileRef.current?.click(), [])
+  const requestPhoto = useCallback(() => setPhotoRequest((request) => request + 1), [])
   const enterDream = useCallback(() => setRitualStage('dream'), [setRitualStage])
 
   const burial = useBurialRitual({
@@ -54,16 +58,6 @@ export function useTerminalController() {
     mode, selectedGrave, sessionId, setSessionId,
     append, replaceLast, setBusy, setSpeaking,
   })
-
-  useEffect(() => {
-    if (!scrolledUp) outputRef.current?.scrollTo(0, outputRef.current.scrollHeight)
-  }, [lines, scrolledUp])
-
-  useEffect(() => {
-    const focus = () => inputRef.current?.focus()
-    document.addEventListener('click', focus)
-    return () => document.removeEventListener('click', focus)
-  }, [])
 
   useEffect(() => {
     if (selectedGrave && mode === 'cmd') {
@@ -175,7 +169,7 @@ export function useTerminalController() {
     return true
   }, [suggestions])
 
-  const onKeyDown = useCallback((event: KeyboardEvent<HTMLInputElement>) => {
+  const onKeyDown = useCallback((event: TerminalKeyEvent) => {
     if (event.key === 'Enter') {
       event.preventDefault()
       if (!suggestions.visible || !applySuggestion()) void submit()
@@ -202,16 +196,14 @@ export function useTerminalController() {
     suggestions.update(value)
   }, [suggestions])
 
-  const onScroll = useCallback(() => {
-    const output = outputRef.current
-    if (output) setScrolledUp(output.scrollTop + output.clientHeight < output.scrollHeight - 20)
-  }, [])
+  const scroll = useCallback((delta: number) => {
+    setScrollOffset((current) => Math.max(0, Math.min(lines.length, current + delta)))
+  }, [lines.length])
 
   return {
-    lines, input, busy, speaking, mode, scrolledUp,
+    lines, input, busy, speaking, mode, scrollOffset, photoRequest,
     selectedGrave, burialStep: burial.step, suggestions,
-    fileRef, outputRef, inputRef,
-    setScrolledUp, onScroll, onInput, onKeyDown, applySuggestion,
+    scroll, onInput, onKeyDown, applySuggestion,
     onPhotoSelected: burial.selectPhoto,
   }
 }

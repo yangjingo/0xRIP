@@ -1,4 +1,4 @@
-import { useCallback, useState, type ChangeEvent } from 'react'
+import { useCallback, useState } from 'react'
 import type { Grave } from '../../../shared/contracts'
 import { graveApi, mediaApi } from '../../api/client'
 import type { TerminalLine } from '../terminal/model'
@@ -50,9 +50,7 @@ export function useBurialRitual(options: BurialRitualOptions) {
     )
   }, [append])
 
-  const selectPhoto = useCallback((event: ChangeEvent<HTMLInputElement>) => {
-    const file = event.target.files?.[0]
-    if (!file) return
+  const selectPhoto = useCallback((file: File) => {
     setPhoto(file)
     append({ text: `[photo: ${file.name}]`, type: 'input' })
     advance(step + 1)

@@ -7,7 +7,7 @@
 
 import { db, eq } from '../db/client';
 import { graves, sessions, memories } from '../db/schema';
-import { generateGraveId } from '../types';
+import { generateGraveId } from '../runtime/ids';
 
 /** Inferred row type from the graves schema (Date for created_at). */
 type GraveRow = typeof graves.$inferSelect;

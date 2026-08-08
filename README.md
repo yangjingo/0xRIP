@@ -43,7 +43,7 @@ After the backend is live, set Vercel's `VITE_API_URL` to its HTTPS `.onrender.c
 
 ## Core Experience
 
-The interface is one terminal inside a Three.js graveyard. Type `/` to discover commands.
+The interface is one WebGL canvas: a Three.js graveyard and a CanvasTexture terminal share the same render surface, with no visible HTML UI. Type `/` to discover commands.
 
 | Command | Action |
 | --- | --- |
@@ -64,7 +64,7 @@ The interface is one terminal inside a Three.js graveyard. Type `/` to discover 
 
 ## Architecture
 
-The browser talks to a Bun API through typed JSON, multipart, and SSE transport. The API owns SQLite, Markdown/media files, the Pi-powered MiniMax text agent, and five `mmx-cli` media adapters. See [Current Architecture](docs/architecture.md) for module boundaries, core flows, persistence ownership, deployment, and verification evidence. Production risks and incomplete behavior are tracked in [Known Implementation Limitations](docs/known-limitations.md).
+The browser talks to a Bun API through typed JSON, multipart, and SSE transport. The API owns the SQLite database, Markdown/media files, the Pi-powered MiniMax text agent, and five `mmx-cli` media adapters. See [Current Architecture](docs/architecture.md) for module boundaries, core flows, persistence ownership, deployment, and verification evidence. Production risks and incomplete behavior are tracked in [Known Implementation Limitations](docs/known-limitations.md).
 
 ## Documentation
 

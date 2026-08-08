@@ -8,8 +8,8 @@
 import { db, eq, and, isNull } from '../db/client';
 import { sql } from 'drizzle-orm';
 import { sessions, memories } from '../db/schema';
-import type { SessionInfo } from '../types';
-import { generateHexId } from '../types';
+import type { SessionInfo } from '../../shared/contracts';
+import { generateHexId } from '../runtime/ids';
 
 // ── ID Generation ──────────────────────────────────────────
 

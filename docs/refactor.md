@@ -1,6 +1,6 @@
 # Behavior-Preserving Refactor Record
 
-Status: implemented. This is the historical migration record and compatibility contract, not the current architecture reference. See [`architecture.md`](architecture.md) for the deployed structure and [`known-limitations.md`](known-limitations.md) for remaining defects. Automated verification is maintained by `bun run check`.
+Status: implemented. This is the historical migration record and compatibility contract, not the current architecture reference. See [`architecture.md`](architecture.md) for the deployed structure and [`known-limitations.md`](known-limitations.md) for remaining defects. Automated verification is maintained by `bun run check`. A later product-authorized change consolidated the visible terminal into the existing Three.js/WebGL canvas without changing the command, HTTP, or persistence contracts recorded here.
 
 ## Decision
 
@@ -79,11 +79,11 @@ src/
   client/
     app.tsx               world shell and startup loading
     api/                  typed HTTP and SSE client
-    features/terminal/    terminal view, command dispatch, line model
+    features/terminal/    WebGL terminal texture, command dispatch, line model
     features/burial/      existing burial state and effects
     features/summon/      existing session and streaming flow
     features/dreams/      existing submit/list flow
-    components/canvas/    3D scene only
+    components/canvas/    Three.js scene composition
     store/                shared client state only
 ```
 

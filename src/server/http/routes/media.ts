@@ -1,4 +1,4 @@
-import { GenerateImageRequestSchema, GenerateSpeechRequestSchema, GenerateVideoRequestSchema } from '../../types'
+import { GenerateImageRequestSchema, GenerateSpeechRequestSchema, GenerateVideoRequestSchema } from '../../../shared/contracts'
 import { generateImage, generateSpeech, generateVideo, getVideoTask } from '../../services/media'
 import { error, json } from '../responses'
 

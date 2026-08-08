@@ -45,9 +45,42 @@ describe('module boundaries', () => {
   })
 
   test('shared contracts do not depend on client or server modules', async () => {
-    for (const path of ['src/shared/contracts.ts', 'src/shared/commands.ts']) {
+    for (const path of [
+      'src/shared/commands.ts',
+      'src/shared/contracts/graves.ts',
+      'src/shared/contracts/media.ts',
+      'src/shared/contracts/summon.ts',
+    ]) {
       const text = await source(path)
       expect(text).not.toMatch(/from ['"]\.\.\/(client|server)/)
+    }
+  })
+
+  test('the visible client is a single WebGL canvas without DOM overlays', async () => {
+    const app = await source('src/client/app.tsx')
+    const scene = await source('src/client/components/canvas/scene.tsx')
+    const terminal = await source('src/client/features/terminal/webgl-terminal.tsx')
+    const texture = await source('src/client/features/terminal/terminal-texture.ts')
+
+    expect(app.match(/<Canvas\b/g)).toHaveLength(1)
+    for (const text of [app, scene, terminal]) {
+      expect(text).not.toMatch(/<(?:div|main|header|aside|nav|button|input|textarea|section)\b/)
+      expect(text).not.toContain('<Html')
+    }
+    expect(terminal).toContain('THREE.CanvasTexture')
+    expect(texture).toContain('CanvasRenderingContext2D')
+  })
+
+  test('superseded mixed-responsibility modules stay removed', async () => {
+    for (const path of [
+      'CLAUDE.md',
+      'src/shared/contracts.ts',
+      'src/server/types.ts',
+      'src/server/services/memory.ts',
+      'src/client/components/ui/terminal.tsx',
+      'src/client/hooks/suggestions.ts',
+    ]) {
+      expect(await Bun.file(join(root, path)).exists()).toBe(false)
     }
   })
 })

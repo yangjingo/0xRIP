@@ -8,7 +8,7 @@
  * Long-term memory lives in SQLite (promoted from short-term).
  */
 
-import type { Grave } from '../types';
+import type { Grave } from '../../shared/contracts';
 import { addMemory, readGraveShortTerm } from '../services/memory';
 import { getSkillBody } from '../services/skills';
 import { db, eq } from '../db/client';

@@ -4,12 +4,19 @@
 
 ### Architecture and deployment
 - Modularized the Bun API into composition, route, service, agent, database, and runtime-path boundaries.
-- Centralized shared wire schemas, terminal commands, client transport, and ritual feature hooks.
+- Split shared wire contracts by domain and separated filesystem memory work from SQLite long-term storage.
+- Centralized terminal commands, client transport, runtime IDs, and ritual feature hooks.
 - Added persistent Render deployment, production mmx authentication, and restart-persistence verification.
 - Added contract, architecture, migration, adapter, Pi agent, and deterministic visual tests.
 
+### WebGL interface
+- Moved every visible terminal, command suggestion, signal, and ritual marker into a Three.js CanvasTexture HUD.
+- Reduced the browser surface to one WebGL canvas while preserving keyboard, paste, scroll, grave selection, streaming, audio, and file-picking workflows.
+- Removed the obsolete DOM terminal, Tailwind/PostCSS toolchain, and Framer Motion dependency.
+
 ### Documentation cleanup
 - Added a current-state architecture reference and an evidence-backed implementation limitation register.
+- Removed the repository-level `CLAUDE.md` and consolidated current design guidance in `docs/ui/DESIGN.md`.
 - Removed the unmaintained v0.3 presentation deck and its unused legacy logo asset.
 - Removed stale skill-loader mappings/comments and made the persistence smoke test proxy-safe with actionable child-process diagnostics.
 

@@ -1,6 +1,6 @@
-import { useState, useCallback } from 'react'
-import type { Grave } from '../store/store'
-import { findSuggestions } from '../features/terminal/suggestions'
+import { useCallback, useState } from 'react'
+import type { Grave } from '../../../shared/contracts'
+import { findSuggestions } from './suggestions'
 
 export function useSuggestions(graves: Grave[]) {
   const [suggestions, setSuggestions] = useState(() => findSuggestions('', graves))

@@ -4,6 +4,8 @@ import type { Grave } from '../../shared/contracts'
 export type { Grave } from '../../shared/contracts'
 
 interface AppState {
+  connectionStatus: 'STABLE' | 'SEVERED';
+  setConnectionStatus: (status: AppState['connectionStatus']) => void;
   ritualStage: 'arrive' | 'bury' | 'summon' | 'dream' | 'leave';
   setRitualStage: (stage: AppState['ritualStage']) => void;
   // Graveyard
@@ -18,6 +20,8 @@ interface AppState {
 }
 
 export const useStore = create<AppState>((set) => ({
+  connectionStatus: 'STABLE',
+  setConnectionStatus: (connectionStatus) => set({ connectionStatus }),
   ritualStage: 'arrive',
   setRitualStage: (ritualStage) => set({ ritualStage }),
   graves: [],

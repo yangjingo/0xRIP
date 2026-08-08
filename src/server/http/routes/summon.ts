@@ -1,5 +1,5 @@
-import type { ChatResponse } from '../../types'
-import { ChatRequestSchema, PromoteRequestSchema, rowToGrave } from '../../types'
+import type { ChatResponse } from '../../../shared/contracts'
+import { ChatRequestSchema, PromoteRequestSchema, rowToGrave } from '../../../shared/contracts'
 import { generateSessionSummary } from '../../services/memory'
 import { generateRequiem } from '../../services/media'
 import { getGrave } from '../../services/grave'

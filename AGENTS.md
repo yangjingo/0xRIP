@@ -19,7 +19,7 @@ MiniMax-backed features also require `mmx-cli` authentication and appropriate va
 
 ## Coding Style & Naming Conventions
 
-Use strict TypeScript and ES modules. Follow the style of the file being edited: client files generally use two-space indentation and omit semicolons, while server files currently use semicolons. Use `PascalCase` for React components and types, `camelCase` for functions and variables, and lowercase descriptive filenames such as `grave.ts` or `suggestions.ts`. Keep domain behavior in services rather than expanding the HTTP router. Preserve the monochrome terminal design documented in `CLAUDE.md` and `docs/ui/DESIGN.md`.
+Use strict TypeScript and ES modules. Follow the style of the file being edited: client files generally use two-space indentation and omit semicolons, while server files currently use semicolons. Use `PascalCase` for React components and types, `camelCase` for functions and variables, and lowercase descriptive filenames such as `grave.ts` or `suggestions.ts`. Keep domain behavior in services rather than expanding the HTTP router. Preserve the monochrome terminal design documented in `docs/ui/DESIGN.md`.
 
 ## Testing Guidelines
 
