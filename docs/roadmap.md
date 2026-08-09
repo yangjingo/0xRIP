@@ -5,7 +5,7 @@ Updated 2026-08-09. Product priority is the intersection of a spatial 3D world a
 ## Delivered foundation
 
 - One Three.js/WebGL surface with an authored impossible memorial, spatial Agent NPCs, selection, atmosphere, and CanvasTexture interaction.
-- Bun API with typed transport, SSE chat, SQLite persistence, and restart verification.
+- Bun API with typed transport, SSE chat, PostgreSQL-compatible persistence, and restart verification on the free demo branch.
 - One bounded Pi Agent architecture with a replaceable text-model provider.
 - Short-term session episodes, promoted long-term episodes, and versioned semantic memory through `evolve_memory`.
 - Twelve bundled `src/role/` Skills, each seeded as a stable NPC and loaded into Pi context on selection.

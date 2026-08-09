@@ -9,7 +9,7 @@ import { extname, join } from 'node:path'
 
 export async function listGraveMemories(graveId: string) {
   const rows = await db.select().from(memories)
-    .where(eq(memories.grave_id, graveId)).orderBy(desc(memories.created_at)).all()
+    .where(eq(memories.grave_id, graveId)).orderBy(desc(memories.created_at))
   return rows.map((row) => ({
     id: row.id,
     content: row.content,

@@ -5,7 +5,7 @@
  *   [system_prompt, ...conversation_history, user_message]
  *
  * Short-term memory lives on the filesystem (.rip/<grave_id>/sessions/).
- * Long-term memory lives in SQLite (promoted from short-term).
+ * Long-term memory lives in PostgreSQL (promoted from short-term).
  */
 
 import type { Grave } from '../../shared/contracts';
@@ -79,7 +79,7 @@ export class ContextManager {
   }
 
   /**
-   * Load and merge short-term (filesystem) and long-term (SQLite) memories
+   * Load and merge short-term (filesystem) and long-term (PostgreSQL) memories
    * for a grave. Returns a formatted string or empty string if none exist.
    */
   async getMemoryContext(graveId: string): Promise<string> {
@@ -99,7 +99,7 @@ export class ContextManager {
       parts.push(`[Short-term Memory]\n${shortTerm}`);
     }
 
-    // Long-term: SQLite
+    // Long-term: PostgreSQL
     const rows = await db
       .select({ content: memories.content })
       .from(memories)

@@ -27,11 +27,11 @@ function randomPosition(): { x: number; y: number; z: number } {
 // ── CRUD ────────────────────────────────────────────────────
 
 export async function listGraves(): Promise<GraveRow[]> {
-  return db.select().from(graves).all();
+  return db.select().from(graves);
 }
 
 export async function getGrave(id: string): Promise<GraveRow | null> {
-  const rows = await db.select().from(graves).where(eq(graves.id, id)).all();
+  const rows = await db.select().from(graves).where(eq(graves.id, id));
   return rows[0] ?? null;
 }
 

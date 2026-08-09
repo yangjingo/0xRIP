@@ -2,6 +2,8 @@
 
 This document is the release and deployment runbook for 0xRIP. The frontend is a Vite-built React/Three.js application hosted by Vercel. The Bun API, SQLite database, Pi Agent runtime, and evolving memory remain on a persistent Render web service.
 
+For the isolated, no-card demonstration branch, use [Free Demo Deployment](free-demo-deployment.md). That branch targets Vercel Preview plus Render Free Postgres and must not be promoted to Production as a substitute for this runbook.
+
 ## Deployment boundary
 
 ```text

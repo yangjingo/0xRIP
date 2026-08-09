@@ -1,4 +1,4 @@
-/** SQLite ownership for promoted, long-term memories. */
+/** PostgreSQL ownership for promoted, long-term memories. */
 
 import { db, eq } from '../../db/client'
 import { memories } from '../../db/schema'
@@ -32,7 +32,6 @@ async function refreshMemoryIndex(graveId: string) {
     .select({ content: memories.content, createdAt: memories.created_at })
     .from(memories)
     .where(eq(memories.grave_id, graveId))
-    .all()
   await writeMemoryIndex(graveId, rows)
 }
 
@@ -42,7 +41,6 @@ export async function enforceMemoryLimit(graveId: string): Promise<number> {
     .from(memories)
     .where(eq(memories.grave_id, graveId))
     .orderBy(memories.created_at)
-    .all()
 
   if (rows.length <= MAX_MEMORIES_PER_GRAVE) return 0
   const expired = rows.slice(0, rows.length - MAX_MEMORIES_PER_GRAVE)

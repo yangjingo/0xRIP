@@ -27,7 +27,7 @@ function startApi() {
       NODE_ENV: 'production',
       PORT: String(port),
       RIP_DATA_DIR: dataDir,
-      RIP_DB_PATH: join(dataDir, '0xrip.db'),
+      RIP_PG_DATA_DIR: join(dataDir, 'pgdata'),
     },
     stdout: 'pipe',
     stderr: 'pipe',
@@ -96,7 +96,7 @@ try {
   const persisted = await persistedResponse.json() as { id: string }
   if (persisted.id !== created.id) throw new Error('Persisted record ID changed')
 
-  console.log('persistence smoke passed: SQLite survived an API process restart')
+  console.log('persistence smoke passed: PostgreSQL-compatible storage survived an API process restart')
 } finally {
   if (api.exitCode === null) await stopApi(api)
   await rm(dataDir, { recursive: true, force: true })

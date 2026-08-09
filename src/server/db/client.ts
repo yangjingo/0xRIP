@@ -1,24 +1,39 @@
-import Database from 'bun:sqlite';
-import { drizzle } from 'drizzle-orm/bun-sqlite';
-import { eq, and, isNull } from 'drizzle-orm';
-import * as schema from './schema';
-import { mkdirSync } from 'node:fs';
-import { DB_PATH, RIP_DIR } from '../runtime/paths';
-import { migrate } from './migrations';
+import { PGlite } from '@electric-sql/pglite'
+import { and, eq, isNull } from 'drizzle-orm'
+import { drizzle as drizzlePglite, type PgliteDatabase } from 'drizzle-orm/pglite'
+import { drizzle as drizzlePostgres } from 'drizzle-orm/postgres-js'
+import { mkdirSync } from 'node:fs'
+import postgres from 'postgres'
+import { PG_DATA_DIR, RIP_DIR } from '../runtime/paths'
+import { migrate } from './migrations'
+import * as schema from './schema'
 
-// ── Connection ──────────────────────────────────────────────
+type Database = PgliteDatabase<typeof schema>
 
-mkdirSync(RIP_DIR, { recursive: true });
+const databaseUrl = process.env.DATABASE_URL?.trim()
 
-export const sqlite = new Database(DB_PATH, { create: true });
+async function connect(): Promise<{ db: Database; close: () => Promise<void> }> {
+  if (databaseUrl) {
+    const client = postgres(databaseUrl, { max: 5 })
+    await migrate((statement) => client.unsafe(statement))
+    return {
+      db: drizzlePostgres(client, { schema }) as unknown as Database,
+      close: () => client.end({ timeout: 5 }),
+    }
+  }
 
-// Enable WAL mode for better concurrent read performance.
-sqlite.exec('PRAGMA journal_mode = WAL;');
-sqlite.exec('PRAGMA foreign_keys = ON;');
+  mkdirSync(RIP_DIR, { recursive: true })
+  const client = await PGlite.create(PG_DATA_DIR)
+  await migrate((statement) => client.exec(statement))
+  return {
+    db: drizzlePglite(client, { schema }),
+    close: () => client.close(),
+  }
+}
 
-export const db = drizzle(sqlite, { schema });
-migrate(sqlite);
+const connection = await connect()
 
-// ── Re-export query helpers for convenience ─────────────────
+export const db = connection.db
+export const closeDatabase = connection.close
 
-export { eq, and, isNull };
+export { and, eq, isNull }

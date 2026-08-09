@@ -1,6 +1,6 @@
 # Current Architecture
 
-Updated 2026-08-09. 0xRIP is organized around a WebGL world and a provider-independent evolving Agent system.
+Updated 2026-08-09. This document describes branch `demo/free-postgres`, where 0xRIP uses a PostgreSQL-compatible storage boundary for a no-card demo. The `main` branch retains the production-oriented SQLite and persistent-disk design.
 
 ## System context
 
@@ -12,11 +12,11 @@ Browser: React + Three.js / React Three Fiber
                          v
 Bun HTTP API ----> Pi Agent ----> configured text-model provider
      |
-     +----> SQLite: identities, sessions, episodes, evolving memory
+     +----> PostgreSQL: identities, sessions, episodes, evolving memory
      +----> files: profiles, session exchanges, uploaded examples
 ```
 
-The frontend is stateless across reloads except for API-loaded data. The backend owns durable state and provider credentials. Inference is remote; storage is local or on the configured persistent volume.
+The frontend is stateless across reloads except for API-loaded data. The backend owns durable state and provider credentials. Inference is remote. Local development uses file-backed PGlite; Render uses managed Postgres through `DATABASE_URL`.
 
 ## Runtime composition
 
@@ -25,9 +25,9 @@ The frontend is stateless across reloads except for API-loaded data. The backend
 - `src/server/agent/loop.ts` owns the bounded Pi loop and provider runtime.
 - `src/server/agent/context.ts` assembles the selected Role Skill, profile, episodic memory, evolving memory, and session history.
 - `src/role/catalog.ts` owns the 12 stable bundled NPC identities; `src/role/*/SKILL.md` owns their initialization context.
-- `src/server/services/memory/` separates filesystem episodes, promoted SQLite episodes, and versioned semantic evolution.
+- `src/server/services/memory/` separates filesystem episodes, promoted PostgreSQL episodes, and versioned semantic evolution.
 - `src/client/app.tsx` mounts one orthographic React Three Fiber canvas.
-- `render.yaml` starts `bun run start` directly and persists `RIP_DATA_DIR`/`RIP_DB_PATH` under `/var/data`.
+- `render.yaml` starts `bun run start` directly on a Free web instance and injects `DATABASE_URL` from a Free Render Postgres database.
 
 There is no CLI authentication launcher and no subprocess media provider.
 
@@ -67,13 +67,13 @@ The Pi loop is limited to five tool turns. Its native `message_update` / `text_d
 | `memories` | Promoted episodic exchanges and uploaded-file notes |
 | `agent_memories` | Versioned semantic understanding owned by the Agent system |
 | `dreams` | Legacy compatibility rows; no default generation provider |
-| `<RIP_DATA_DIR>/<id>/` | Profile, short-term exchanges, summaries, memory index, uploads |
+| `<RIP_DATA_DIR>/<id>/` | Profile, short-term exchanges, summaries, memory index, uploads; ephemeral on Render Free |
 
-SQLite uses WAL and foreign keys. Startup migrations are additive and create `agent_memories` without resetting existing data.
+The server uses PostgreSQL DDL and foreign keys. Startup migrations are additive and create `agent_memories` without resetting existing data. PGlite provides the same schema locally; `postgres.js` owns remote Render connections.
 
 ## Bundled Roles
 
-Startup discovers `src/role/*/SKILL.md` and idempotently ensures one SQLite identity per catalog entry. Existing identities and memories are preserved; the legacy Satoshi identity is bound to the `immortal` Role. The React scene maps every returned identity to one `AgentNpc`. Clicking that NPC opens the terminal channel, and `ContextManager` injects only its selected Skill into the shared Pi Agent loop. `/api/roles` exposes discovery metadata; `/api/skills` remains a compatibility alias.
+Startup discovers `src/role/*/SKILL.md` and idempotently ensures one PostgreSQL identity per catalog entry. Existing identities and memories are preserved; the legacy Satoshi identity is bound to the `immortal` Role. The React scene maps every returned identity to one `AgentNpc`. Clicking that NPC opens the terminal channel, and `ContextManager` injects only its selected Skill into the shared Pi Agent loop. `/api/roles` exposes discovery metadata; `/api/skills` remains a compatibility alias.
 
 ## Compatibility surfaces
 
@@ -82,7 +82,7 @@ Grave, summon, media, and dream routes remain registered. Default image, speech,
 ## Verification
 
 - `bun run check`: client/server/test types, Bun tests, production build.
-- `bun run test:persistence`: SQLite survives API restart.
+- `bun run test:persistence`: the local PostgreSQL-compatible store survives API restart.
 - `bun run test:visual`: deterministic WebGL states at desktop and mobile sizes.
 - Pi unit tests use the faux provider and injected tools; migration tests verify legacy data plus the evolving-memory table.
 

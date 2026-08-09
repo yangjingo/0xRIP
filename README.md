@@ -1,5 +1,7 @@
 # 0xRIP
 
+> This is the `demo/free-postgres` branch: a no-card Render demo using Free Postgres. See [Free Demo Deployment](docs/free-demo-deployment.md) for its 30-day database and ephemeral-file limits. The `main` branch retains the SQLite persistent-disk production design.
+
 0xRIP explores two connected systems: a Three.js/WebGL world that can grow into an open spatial platform, and one Pi Agent whose understanding can keep evolving across visits.
 
 The current scene is an impossible memorial inhabited by 12 bundled Role NPCs. Each Role maps one stable world identity to one `src/role/*/SKILL.md`, one Pi Agent context, and its own evolving memory. Conversation history, episodic memory, and versioned semantic memory persist locally; inference is selected through a provider-neutral Pi runtime.
@@ -31,7 +33,7 @@ bun run dev   # http://localhost:8000
 bun run web   # http://localhost:5173
 ```
 
-No global CLI or separate provider authentication command is required. The server creates `.rip/` and the SQLite database automatically.
+No global CLI, PostgreSQL installation, or separate provider authentication command is required. Without `DATABASE_URL`, the server creates `.rip/` and a file-backed PGlite database automatically.
 
 Run `bun run check` before submitting changes. Run `bun run test:visual` for WebGL changes and `bun run test:persistence` for storage/deployment changes.
 
@@ -49,12 +51,12 @@ The server runs one Pi Agent architecture for every selected Role identity. It a
 visitor -> Pi Agent -> response
              |  ^
              v  |
-      evolving SQLite memory
+   evolving PostgreSQL memory
 ```
 
 ### 3. Skills initialize Role NPCs
 
-Every directory under `src/role/` contains one bundled `SKILL.md`. Startup idempotently materializes those 12 definitions as durable NPCs; clicking one selects its stable ID, loads its Skill into the Pi system prompt, and opens its SSE terminal channel. Skills initialize behavior, while SQLite identity and memory preserve continuity independently of the selected model.
+Every directory under `src/role/` contains one bundled `SKILL.md`. Startup idempotently materializes those 12 definitions as durable NPCs; clicking one selects its stable ID, loads its Skill into the Pi system prompt, and opens its SSE terminal channel. Skills initialize behavior, while PostgreSQL identity and memory preserve continuity independently of the selected model.
 
 ## Current interaction
 
@@ -90,7 +92,7 @@ Each accepted key produces a short synthesized switch sound, a restrained WebGL 
 
 ## Architecture and deployment
 
-The browser uses typed JSON, multipart, and SSE calls to a Bun API. The API owns SQLite, session Markdown, uploaded files, and the Pi Agent. Production starts the API directly with `bun run start`; Render persists `RIP_DATA_DIR` and `RIP_DB_PATH` under `/var/data` and reads the generic `PI_*` runtime variables.
+The browser uses typed JSON, multipart, and SSE calls to a Bun API. The API owns PostgreSQL/PGlite rows, session Markdown, uploaded files, and the Pi Agent. Render starts the API directly with `bun run start`, injects `DATABASE_URL` from Free Postgres, and reads the generic `PI_*` runtime variables. File-owned state is ephemeral on the Free service; see the demo runbook before sharing it.
 
 See [Current Architecture](docs/architecture.md), [Product Story](docs/story/story.md), [Roadmap](docs/roadmap.md), and [Known Limitations](docs/known-limitations.md). The [documentation index](docs/README.md) identifies the owner of each document.
 

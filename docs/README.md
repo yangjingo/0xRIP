@@ -8,6 +8,7 @@
 | [`architecture.md`](architecture.md) | Current runtime, data, Agent, and deployment architecture |
 | [`agent-runtime.md`](agent-runtime.md) | Provider-neutral Pi Agent runtime and memory boundary |
 | [`vercel-deployment.md`](vercel-deployment.md) | Vercel frontend release and Render API configuration runbook |
+| [`free-demo-deployment.md`](free-demo-deployment.md) | Isolated Free Render/Postgres demo branch, limits, deployment, and teardown |
 | [`roadmap.md`](roadmap.md) | Delivered foundation and next system milestones |
 | [`known-limitations.md`](known-limitations.md) | Evidence-backed implementation risks |
 | [`qa/visual-baseline.md`](qa/visual-baseline.md) | Deterministic visual verification |

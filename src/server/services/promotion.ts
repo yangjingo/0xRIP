@@ -14,7 +14,7 @@ export async function promoteMemories(graveId: string, sessionId?: string) {
   } else {
     const openSessions = await db.select().from(sessions).where(
       and(eq(sessions.grave_id, graveId), isNull(sessions.ended_at)),
-    ).all()
+    )
     await Promise.all(openSessions.map((session) => endSession(graveId, session.id)))
   }
 

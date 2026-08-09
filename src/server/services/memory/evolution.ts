@@ -31,7 +31,7 @@ export async function evolveMemory(graveId: string, revision: MemoryRevision) {
   const existing = (await db.select().from(agentMemories).where(and(
     eq(agentMemories.grave_id, graveId),
     eq(agentMemories.memory_key, next.key),
-  )).limit(1).all())[0]
+  )).limit(1))[0]
 
   if (existing) {
     const version = existing.version + 1
@@ -71,5 +71,4 @@ export async function listEvolvingMemories(graveId: string, limit = 24) {
     .where(eq(agentMemories.grave_id, graveId))
     .orderBy(desc(agentMemories.updated_at))
     .limit(limit)
-    .all()
 }

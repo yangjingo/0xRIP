@@ -1,8 +1,8 @@
-import { sqliteTable, text, integer, real, uniqueIndex } from 'drizzle-orm/sqlite-core';
+import { integer, pgTable, real, text, timestamp, uniqueIndex } from 'drizzle-orm/pg-core';
 
 // ── graves ──────────────────────────────────────────────────
 
-export const graves = sqliteTable('graves', {
+export const graves = pgTable('graves', {
   id: text('id').primaryKey(),
   name: text('name').notNull(),
   epitaph: text('epitaph').notNull(),
@@ -17,47 +17,47 @@ export const graves = sqliteTable('graves', {
   requiem_url: text('requiem_url'),
   memorial_image_url: text('memorial_image_url'),
   photos_json: text('photos_json'),
-  created_at: integer('created_at', { mode: 'timestamp' }).notNull().$defaultFn(() => new Date()),
+  created_at: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
 });
 
 // ── sessions ────────────────────────────────────────────────
 
-export const sessions = sqliteTable('sessions', {
+export const sessions = pgTable('sessions', {
   id: text('id').primaryKey(),
   grave_id: text('grave_id').notNull().references(() => graves.id),
-  started_at: integer('started_at', { mode: 'timestamp' }).notNull().$defaultFn(() => new Date()),
-  ended_at: integer('ended_at', { mode: 'timestamp' }),
+  started_at: timestamp('started_at', { withTimezone: true }).notNull().defaultNow(),
+  ended_at: timestamp('ended_at', { withTimezone: true }),
 });
 
 // ── memories ────────────────────────────────────────────────
 
-export const memories = sqliteTable('memories', {
+export const memories = pgTable('memories', {
   id: text('id').primaryKey(),
   grave_id: text('grave_id').notNull().references(() => graves.id),
   session_id: text('session_id').references(() => sessions.id),
   content: text('content').notNull(),
   source_type: text('source_type').notNull(), // 'promoted' | 'manual' | 'image'
-  created_at: integer('created_at', { mode: 'timestamp' }).notNull().$defaultFn(() => new Date()),
+  created_at: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
 });
 
 // ── evolving agent memory ──────────────────────────────────
 
-export const agentMemories = sqliteTable('agent_memories', {
+export const agentMemories = pgTable('agent_memories', {
   id: text('id').primaryKey(),
   grave_id: text('grave_id').notNull().references(() => graves.id),
   memory_key: text('memory_key').notNull(),
   content: text('content').notNull(),
   confidence: real('confidence').notNull().default(0.5),
   version: integer('version').notNull().default(1),
-  created_at: integer('created_at', { mode: 'timestamp' }).notNull().$defaultFn(() => new Date()),
-  updated_at: integer('updated_at', { mode: 'timestamp' }).notNull().$defaultFn(() => new Date()),
+  created_at: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  updated_at: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
 }, (table) => [
   uniqueIndex('agent_memories_grave_key').on(table.grave_id, table.memory_key),
 ]);
 
 // ── dreams ──────────────────────────────────────────────────
 
-export const dreams = sqliteTable('dreams', {
+export const dreams = pgTable('dreams', {
   id: text('id').primaryKey(),
   grave_id: text('grave_id').notNull().references(() => graves.id),
   prompt: text('prompt').notNull(),
@@ -65,5 +65,5 @@ export const dreams = sqliteTable('dreams', {
   video_url: text('video_url'),
   status: text('status').notNull().default('generating'), // 'generating' | 'completed' | 'failed'
   memory_sources: text('memory_sources'), // JSON array of source memory IDs
-  created_at: integer('created_at', { mode: 'timestamp' }).notNull().$defaultFn(() => new Date()),
+  created_at: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
 });

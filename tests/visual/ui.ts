@@ -37,7 +37,7 @@ declare global {
   }
 }
 
-function startFixtureApi(): Promise<HttpServer> {
+function startFixtureApi(): Promise<{ server: HttpServer; url: string }> {
   const graves = DEFAULT_ROLES.map((role) => ({
     id: role.id, name: role.name, epitaph: role.epitaph,
     date: '2026-08-09', skillType: role.slug, position: role.position, videoStatus: 'none',
@@ -84,7 +84,14 @@ function startFixtureApi(): Promise<HttpServer> {
   })
   return new Promise((resolve, reject) => {
     server.once('error', reject)
-    server.listen(8000, '127.0.0.1', () => resolve(server))
+    server.listen(0, '127.0.0.1', () => {
+      const address = server.address()
+      if (!address || typeof address === 'string') {
+        reject(new Error('Visual fixture API did not expose a TCP port'))
+        return
+      }
+      resolve({ server, url: `http://127.0.0.1:${address.port}` })
+    })
   })
 }
 
@@ -299,10 +306,12 @@ async function main() {
   let vite: ViteDevServer | undefined
   let api: HttpServer | undefined
   try {
-    api = await startFixtureApi()
+    const fixture = await startFixtureApi()
+    api = fixture.server
     vite = await createServer({
       root: ROOT,
       logLevel: 'warn',
+      define: { 'import.meta.env.VITE_API_URL': JSON.stringify(fixture.url) },
       server: { host: '127.0.0.1', port: 0 },
     })
     await vite.listen()

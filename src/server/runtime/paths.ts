@@ -7,5 +7,5 @@ const defaultDataDir = process.env.NODE_ENV === 'test'
   : join(PROJECT_ROOT, '.rip')
 
 export const RIP_DIR = process.env.RIP_DATA_DIR ?? defaultDataDir
-export const DB_PATH = process.env.RIP_DB_PATH ?? join(RIP_DIR, '0xrip.db')
+export const PG_DATA_DIR = process.env.RIP_PG_DATA_DIR ?? join(RIP_DIR, 'pgdata')
 export const ROLES_DIR = process.env.RIP_ROLES_DIR ?? join(PROJECT_ROOT, 'src', 'role')

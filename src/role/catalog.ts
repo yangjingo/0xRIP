@@ -14,7 +14,7 @@ export interface DefaultRoleDefinition {
  * Stable world identities for the bundled Role Skills.
  *
  * Role identity is data, not provider state: changing Pi's model must never
- * change these IDs or detach their SQLite memories.
+ * change these IDs or detach their durable memories.
  */
 export const DEFAULT_ROLES: readonly DefaultRoleDefinition[] = [
   {

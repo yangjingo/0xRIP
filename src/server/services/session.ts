@@ -2,7 +2,7 @@
  * Session management.
  *
  * A session represents one conversation between a visitor and a grave's ghost.
- * Sessions are tracked in SQLite via the sessions table.
+ * Sessions are tracked in PostgreSQL via the sessions table.
  */
 
 import { db, eq, and, isNull } from '../db/client';
@@ -44,8 +44,7 @@ export async function listSessions(
       ended_at: sessions.ended_at,
     })
     .from(sessions)
-    .where(eq(sessions.grave_id, graveId))
-    .all();
+    .where(eq(sessions.grave_id, graveId));
 
   // Count memories per session in a single query for efficiency.
   const counts = await db
@@ -55,12 +54,11 @@ export async function listSessions(
     })
     .from(memories)
     .where(eq(memories.grave_id, graveId))
-    .groupBy(memories.session_id)
-    .all();
+    .groupBy(memories.session_id);
 
   const countMap = new Map<string, number>();
   for (const c of counts) {
-    if (c.session_id) countMap.set(c.session_id, c.count);
+    if (c.session_id) countMap.set(c.session_id, Number(c.count));
   }
 
   return rows.map((row) => ({

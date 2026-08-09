@@ -30,6 +30,6 @@ The loop permits at most five tool turns and 4096 output tokens. Previous assist
 
 ## Memory ownership
 
-Providers perform inference only. Versioned semantic memory lives in SQLite `agent_memories`; session exchanges live under `RIP_DATA_DIR`. Changing `PI_PROVIDER` or `PI_MODEL` must not migrate or erase identity data.
+Providers perform inference only. On `demo/free-postgres`, versioned semantic memory lives in PostgreSQL `agent_memories`; session exchanges still live under `RIP_DATA_DIR` and are therefore ephemeral on Render Free. Changing `PI_PROVIDER` or `PI_MODEL` must not migrate or erase identity data.
 
 Tests inject Pi’s faux provider and never require a live API key. Provider errors are redacted at HTTP/SSE boundaries, and failed responses are not persisted as successful exchanges.

@@ -25,7 +25,7 @@ function dreamView(dream: typeof dreams.$inferSelect) {
 
 export async function createDream(grave: GraveRow): Promise<DreamSubmission> {
   const rows = await db.select().from(memories).where(eq(memories.grave_id, grave.id))
-    .orderBy(desc(memories.created_at)).limit(20).all()
+    .orderBy(desc(memories.created_at)).limit(20)
   const fragments = rows.flatMap((memory) => {
     const fragment = memory.content.split(/\s+/).slice(0, 15).join(' ')
     return fragment ? [fragment] : []
@@ -56,12 +56,12 @@ export async function createDream(grave: GraveRow): Promise<DreamSubmission> {
 
 export async function listDreams(graveId: string) {
   const rows = await db.select().from(dreams).where(eq(dreams.grave_id, graveId))
-    .orderBy(desc(dreams.created_at)).all()
+    .orderBy(desc(dreams.created_at))
   return rows.map(dreamView)
 }
 
 export async function getDream(graveId: string, dreamId: string) {
-  const row = await db.select().from(dreams).where(eq(dreams.id, dreamId)).all()
+  const row = await db.select().from(dreams).where(eq(dreams.id, dreamId))
   const dream = row[0]
   if (!dream || dream.grave_id !== graveId) return null
 
