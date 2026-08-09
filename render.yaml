@@ -28,6 +28,3 @@ services:
       name: 0xrip-data
       mountPath: /var/data
       sizeGB: 1
-
-previews:
-  generation: none
