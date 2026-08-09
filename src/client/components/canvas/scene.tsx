@@ -11,6 +11,8 @@ import { ImpossibleMonument } from './monument'
 import { WORLD_PALETTE } from './palette'
 import { shrinePosition } from './world-layout'
 import { WebGLTerminal } from '../../features/terminal/webgl-terminal'
+import { PhotoMemoryDropTarget } from '../../features/memory/photo-drop-target'
+import { PhotoMemoryRitual } from '../../features/memory/photo-memory-ritual'
 
 export const Scene = () => {
   const { graves } = useStore()
@@ -56,6 +58,8 @@ export const Scene = () => {
         )
       })}
       <Ghost />
+      <PhotoMemoryDropTarget />
+      <PhotoMemoryRitual />
 
       <WebGLTerminal />
 

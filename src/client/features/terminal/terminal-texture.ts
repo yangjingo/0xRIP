@@ -1,5 +1,6 @@
 import type { RitualStage, TerminalLine, TerminalMode } from './model'
 import type { TerminalSuggestion } from './suggestions'
+import type { MemoryIngressState } from '../../store/store'
 
 export interface TerminalTextureState {
   mode: TerminalMode
@@ -14,6 +15,8 @@ export interface TerminalTextureState {
   selectedGraveId?: string
   selectedGraveName?: string
   selectedEpitaph?: string
+  memoryIngressState: MemoryIngressState
+  memoryIngressFileName?: string
   agentCount: number
   signal: 'STABLE' | 'SEVERED'
   ritualStage: RitualStage
@@ -158,6 +161,9 @@ function linePrefix(type: TerminalLine['type']) {
 }
 
 function agentState(state: TerminalTextureState) {
+  if (state.memoryIngressState === 'uploading') return 'MEMORY WRITE'
+  if (state.memoryIngressState === 'absorbing') return 'MEMORY ABSORB'
+  if (state.memoryIngressState === 'error') return 'MEMORY ERROR'
   if (state.busy) return 'THINKING'
   if (state.speaking) return 'TRANSMITTING'
   if (state.ritualStage === 'summon') return 'CHANNEL OPEN'
@@ -231,9 +237,17 @@ export function renderTerminalTexture(
     margin + 16 * unit, readoutY + 24 * unit, PALETTE.muted, smallSize, 600)
   drawText(context, state.selectedGraveName ?? `${state.agentCount} memory souls roam the monument`,
     margin + 16 * unit, readoutY + 51 * unit, PALETTE.ivory, bodySize, 600)
-  drawText(context,
-    state.selectedEpitaph ? `“${state.selectedEpitaph}”` : 'CLICK AN AGENT TO TALK  //  TYPE / FOR TTY CONSOLE',
-    margin + 16 * unit, readoutY + 77 * unit, PALETTE.muted, smallSize)
+  const memoryReadout = state.memoryIngressState === 'uploading'
+    ? `WRITING ${state.memoryIngressFileName ?? 'IMAGE'} TO DURABLE MEMORY...`
+    : state.memoryIngressState === 'absorbing'
+      ? `ABSORBING ${state.memoryIngressFileName ?? 'IMAGE'} // SIGNAL LOCKED`
+      : state.memoryIngressState === 'error'
+        ? 'MEMORY WRITE FAILED // DROP OR PASTE TO RETRY'
+        : state.selectedGraveId
+          ? 'DROP OR PASTE IMAGE // WRITE TO AGENT MEMORY'
+          : 'CLICK AN AGENT TO TALK  //  TYPE / FOR TTY CONSOLE'
+  drawText(context, memoryReadout, margin + 16 * unit, readoutY + 77 * unit,
+    state.memoryIngressState === 'error' ? PALETTE.signalLight : PALETTE.muted, smallSize)
 
   const terminalVisible = state.panelOpen
   if (terminalVisible) {

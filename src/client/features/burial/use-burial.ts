@@ -3,6 +3,7 @@ import type { Grave } from '../../../shared/contracts'
 import { graveApi, mediaApi } from '../../api/client'
 import type { TerminalLine } from '../terminal/model'
 import { BURIAL_PROMPTS, BURIAL_STEPS, toBurialRequest } from './model'
+import { ingestPhotoMemory } from '../memory/photo-ingest'
 
 interface BurialRitualOptions {
   graves: Grave[]
@@ -78,8 +79,16 @@ export function useBurialRitual(options: BurialRitualOptions) {
         append({ text: 'Sealing...', type: 'system' })
         try {
           const grave = await graveApi.create(toBurialRequest(data))
-          if (photo) void graveApi.uploadPhoto(grave.id, photo).catch(() => undefined)
           setGraves([...graves, grave])
+          if (photo) {
+            append({ text: `Writing ${photo.name} into Agent memory...`, type: 'system' })
+            try {
+              const receipt = await ingestPhotoMemory(grave, photo)
+              append({ text: `Memory absorbed: ${receipt.memory_id}`, type: 'system' })
+            } catch {
+              append({ text: 'Grave sealed, but the photo memory was rejected.', type: 'error' })
+            }
+          }
           append(
             { text: `Grave sealed: ${grave.id}`, type: 'system' },
             { text: `  ${grave.name} — "${grave.epitaph}"`, type: 'output' },

@@ -31,6 +31,8 @@ declare global {
       historyDepth: number
       keyStrike: number
       experience: 'isometric-memorial'
+      memoryIngressState: string
+      memoryRitualId?: number
     }
   }
 }
@@ -48,7 +50,7 @@ function createTextureCanvas(width: number, height: number) {
 
 export function WebGLTerminal() {
   const terminal = useTerminalController()
-  const { connectionStatus, ritualStage, graves } = useStore()
+  const { connectionStatus, ritualStage, graves, memoryIngress, memoryRitual } = useStore()
   const size = useThree((state) => state.size)
   const invalidate = useThree((state) => state.invalidate)
   const aspect = size.width / Math.max(1, size.height)
@@ -85,6 +87,8 @@ export function WebGLTerminal() {
     selectedGraveId: terminal.selectedGrave?.id,
     selectedGraveName: terminal.selectedGrave?.name,
     selectedEpitaph: terminal.selectedGrave?.epitaph,
+    memoryIngressState: memoryIngress.state,
+    memoryIngressFileName: memoryIngress.fileName,
     agentCount: graves.length,
     signal: connectionStatus,
     ritualStage,
@@ -108,7 +112,7 @@ export function WebGLTerminal() {
     terminal.scrollOffset, terminal.mode, terminal.panelOpen, terminal.cursor, terminal.historyDepth,
     terminal.burialStep, terminal.selectedGrave?.id,
     terminal.suggestions.suggestions, terminal.suggestions.selected, terminal.suggestions.visible,
-    connectionStatus, graves.length, ritualStage, invalidate])
+    connectionStatus, graves.length, ritualStage, memoryIngress.state, memoryIngress.fileName, invalidate])
 
   useFrame(({ clock }) => {
     const keyImpact = Math.max(0, 1 - (performance.now() - lastStrikeAt.current) / 90)
@@ -212,9 +216,12 @@ export function WebGLTerminal() {
       historyDepth: terminal.historyDepth,
       keyStrike: keyStrike.current,
       experience: 'isometric-memorial',
+      memoryIngressState: memoryIngress.state,
+      memoryRitualId: memoryRitual?.id,
     }
     return () => { delete window.__RIP_WEBGL__ }
-  }, [connectionStatus, graves.length, ritualStage, terminal.input, terminal.lines, terminal.mode,
+  }, [connectionStatus, graves.length, ritualStage, memoryIngress.state, memoryRitual?.id,
+    terminal.input, terminal.lines, terminal.mode,
     terminal.selectedGrave?.id, terminal.speaking, terminal.panelOpen, terminal.cursor,
     terminal.historyDepth, terminal.suggestions.selected,
     terminal.suggestions.visible])

@@ -8,10 +8,14 @@ const ROOT = join(import.meta.dirname, '..', '..')
 const BASELINE = join(import.meta.dirname, 'baseline')
 let webUrl = ''
 const GHOST_REPLY = 'I remember the first block, and the silence that followed.'
-const viewports = [
+const allViewports = [
   { name: '1440x900', width: 1440, height: 900 },
   { name: '390x844', width: 390, height: 844 },
 ] as const
+const requestedViewport = process.env.RIP_VISUAL_VIEWPORT
+const viewports = requestedViewport
+  ? allViewports.filter((viewport) => viewport.name === requestedViewport)
+  : allViewports
 
 interface WebGLDebugState {
   mode: string
@@ -29,11 +33,14 @@ interface WebGLDebugState {
   historyDepth: number
   keyStrike: number
   experience: 'isometric-memorial'
+  memoryIngressState: string
+  memoryRitualId?: number
 }
 
 declare global {
   interface Window {
     __RIP_WEBGL__?: WebGLDebugState
+    __RIP_VISUAL_TEST__?: { freezePhotoMemory: boolean }
   }
 }
 
@@ -66,6 +73,11 @@ function startFixtureApi(): Promise<HttpServer> {
         response.write(`event: message\ndata: ${JSON.stringify(GHOST_REPLY.slice(index, index + 3))}\n\n`)
       }
       response.end('event: done\ndata: "visual-session"\n\n')
+    } else if (/^\/api\/graves\/[^/]+\/photos$/.test(path) && request.method === 'POST') {
+      response.setHeader('Content-Type', 'application/json')
+      response.end(JSON.stringify({
+        url: '.rip/visual-memory.png', description: 'A visual fixture memory', memory_id: '0xPHOTO',
+      }))
     } else if (path === '/api/generate/speech' && request.method === 'POST') {
       response.setHeader('Content-Type', 'application/json')
       response.end(JSON.stringify({ audio_url: 'fixture://ghost-voice' }))
@@ -107,6 +119,7 @@ async function waitForState(page: Page, predicate: (state: WebGLDebugState) => b
 async function preparePage(page: Page) {
   await page.emulateMedia({ reducedMotion: 'reduce' })
   await page.addInitScript(`
+    window.__RIP_VISUAL_TEST__ = { freezePhotoMemory: false };
     window.Audio = class FixtureAudio {
       constructor(src) { this.src = src; this.volume = 1; this.loop = false; }
       play() { return Promise.resolve(); }
@@ -256,6 +269,73 @@ async function checkViewport(browser: Browser, viewport: typeof viewports[number
   await capture(page, 'selection', viewport.name)
   mark('selection')
 
+  await page.evaluate(async () => {
+    const memoryCanvas = document.createElement('canvas')
+    memoryCanvas.width = 720
+    memoryCanvas.height = 480
+    const context = memoryCanvas.getContext('2d')!
+    const sky = context.createLinearGradient(0, 0, 0, 480)
+    sky.addColorStop(0, '#171513')
+    sky.addColorStop(1, '#b9a892')
+    context.fillStyle = sky
+    context.fillRect(0, 0, 720, 480)
+    const light = context.createRadialGradient(520, 150, 8, 520, 150, 140)
+    light.addColorStop(0, '#fff4d5')
+    light.addColorStop(0.24, '#e69772')
+    light.addColorStop(1, 'rgba(155, 55, 40, 0)')
+    context.fillStyle = light
+    context.fillRect(380, 10, 280, 280)
+    context.fillStyle = '#282522'
+    context.beginPath()
+    context.moveTo(0, 375)
+    for (const point of [[145, 255], [257, 337], [362, 208], [470, 313], [568, 241], [720, 375]]) {
+      context.lineTo(point[0], point[1])
+    }
+    context.lineTo(720, 480)
+    context.lineTo(0, 480)
+    context.fill()
+    context.fillStyle = '#090a09'
+    context.beginPath()
+    context.moveTo(0, 420)
+    for (const point of [[180, 323], [278, 392], [433, 296], [720, 420]]) context.lineTo(point[0], point[1])
+    context.lineTo(720, 480)
+    context.lineTo(0, 480)
+    context.fill()
+    context.fillStyle = '#ddd2bd'
+    context.beginPath()
+    context.arc(252, 302, 24, 0, Math.PI * 2)
+    context.fill()
+    context.fillStyle = '#171615'
+    context.beginPath()
+    context.moveTo(224, 390)
+    context.quadraticCurveTo(234, 323, 252, 323)
+    context.quadraticCurveTo(272, 323, 282, 390)
+    context.fill()
+    const memoryImage = await new Promise<Blob>((resolve) => memoryCanvas.toBlob((blob) => resolve(blob!), 'image/png'))
+    const transfer = new DataTransfer()
+    transfer.items.add(new File([memoryImage], 'remembered-light.png', { type: 'image/png' }))
+    document.querySelector('canvas')?.dispatchEvent(new DragEvent('drop', {
+      bubbles: true,
+      cancelable: true,
+      dataTransfer: transfer,
+    }))
+  })
+  state = await waitForState(page, (current) => (
+    current.memoryIngressState === 'absorbing'
+    && typeof current.memoryRitualId === 'number'
+  ))
+  expect(state.memoryIngressState).toBe('absorbing')
+  await page.waitForTimeout(600)
+  state = await readState(page)
+  expect(state.memoryIngressState).toBe('absorbing')
+  await page.evaluate(() => { window.__RIP_VISUAL_TEST__!.freezePhotoMemory = true })
+  await capture(page, 'photo-memory', viewport.name)
+  await page.evaluate(() => {
+    window.__RIP_VISUAL_TEST__!.freezePhotoMemory = false
+    window.dispatchEvent(new Event('resize'))
+  })
+  mark('photo-memory')
+
   await checkBurial(context, viewport, viewport.name, errors)
   mark('burial')
 
@@ -311,7 +391,7 @@ async function main() {
     webUrl = `http://127.0.0.1:${address.port}`
     browser = await chromium.launch({ headless: true })
     for (const viewport of viewports) await checkViewport(browser, viewport)
-    console.log('visual checks passed: 7 WebGL ritual states × 2 TypeScript Playwright viewports')
+    console.log(`visual checks passed: 8 WebGL ritual states × ${viewports.length} TypeScript Playwright viewport(s)`)
   } finally {
     if (browser) await Promise.race([browser.close(), new Promise((resolve) => setTimeout(resolve, 5_000))])
     if (vite) await Promise.race([vite.close(), new Promise((resolve) => setTimeout(resolve, 5_000))])

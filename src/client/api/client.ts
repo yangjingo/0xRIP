@@ -1,5 +1,11 @@
 import type { ChatRequest, CreateGraveRequest, Dream, Grave } from '../../shared/contracts'
 
+export interface PhotoUploadResult {
+  url: string
+  description: string
+  memory_id: string
+}
+
 export const API_BASE = (import.meta.env.VITE_API_URL ?? 'http://localhost:8000').replace(/\/$/, '')
 
 export class ApiError extends Error {
@@ -29,7 +35,7 @@ export const graveApi = {
   uploadPhoto: (graveId: string, photo: File) => {
     const form = new FormData()
     form.append('photo', photo)
-    return request<unknown>(`/api/graves/${graveId}/photos`, { method: 'POST', body: form })
+    return request<PhotoUploadResult>(`/api/graves/${graveId}/photos`, { method: 'POST', body: form })
   },
 }
 
