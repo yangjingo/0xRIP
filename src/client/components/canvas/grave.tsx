@@ -53,6 +53,27 @@ export const Grave = forwardRef<THREE.Group, GraveProps>(({ data, position }, re
         <ringGeometry args={[1.65, 1.82, 4]} />
         <meshBasicMaterial color={WORLD_PALETTE.signalLight} transparent opacity={isSelected ? 0.9 : 0} />
       </mesh>
+
+      {(data.photos ?? []).slice(-3).map((_photo, index, photos) => {
+        const offset = index - (photos.length - 1) / 2
+        return (
+          <group key={index} position={[offset * 0.46, 0.58, 1.04]} rotation={[0, 0, offset * -0.08]}>
+            <mesh>
+              <boxGeometry args={[0.34, 0.48, 0.045]} />
+              <meshStandardMaterial
+                color={WORLD_PALETTE.stoneLight}
+                emissive={WORLD_PALETTE.signal}
+                emissiveIntensity={isSelected ? 0.38 : 0.12}
+                roughness={0.74}
+              />
+            </mesh>
+            <mesh position={[0, 0, 0.026]}>
+              <planeGeometry args={[0.22, 0.025]} />
+              <meshBasicMaterial color={WORLD_PALETTE.signalLight} />
+            </mesh>
+          </group>
+        )
+      })}
     </group>
   )
 })

@@ -72,6 +72,8 @@ describe('module boundaries', () => {
     expect(texture).toContain('CanvasRenderingContext2D')
     expect(scene).toContain('<ImpossibleMonument')
     expect(scene).toContain('<AgentNpc')
+    expect(scene).toContain('<PhotoMemoryDropTarget')
+    expect(scene).toContain('<PhotoMemoryRitual')
     expect(scene).toContain('enabled={false}')
     expect(agent).toContain('useFrame')
     expect(agent).toContain('linkAgent(grave)')
