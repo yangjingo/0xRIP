@@ -15,27 +15,64 @@ Browser
 
 Do not move the current SQLite backend into a stateless Vercel Function. Render owns the writable persistent disk; Vercel only publishes the browser bundle. `VITE_API_URL` is compiled into the Vite bundle and is therefore a public origin, not a secret.
 
+## v0.4.0 deployment record
+
+Status on 2026-08-09: **paused before Render resource creation, waiting for the account owner to add payment information**.
+
+Completed work:
+
+- release implementation commit `458a9d8` (`release: v0.4.0`) was pushed to `origin/main`;
+- Render Blueprint compatibility fix `22781f3` (`fix: disable unsupported render previews`) was pushed to `origin/main`;
+- `bun run check` passed with the production build and 75 tests, 0 failures, and 270 assertions;
+- `bun run test:persistence` passed;
+- the deterministic visual matrix passed for 7 states at 2 viewport sizes;
+- the authenticated Render Dashboard found the root `render.yaml` after `previews.generation: none` was removed. The current Render Blueprint specification disables previews by omitting that field;
+- the linked Vercel project is `0xrip`, and the Vercel CLI is authenticated as `yangjingo98-1802`.
+
+The Render Dashboard then stopped at **Payment Information Required** because the Blueprint requests a Starter web service and a 1 GB persistent disk. Render stated that adding a card triggers a temporary USD 1 authorization that is not charged. Payment data was deliberately left for the account owner to enter. Consequently:
+
+- no Render service or public API origin has been created yet;
+- `VITE_API_URL` has not been added to Vercel Preview or Production;
+- the existing Vercel Preview is not the final online release because it has no deployed API origin;
+- the `v0.4.0` Git tag is intentionally deferred until the real Render and Vercel URLs are recorded on the final release commit.
+
+Resume from the browser page at:
+
+```text
+https://dashboard.render.com/blueprint/new?repo=https://github.com/yangjingo/0xRIP
+```
+
+After the account owner adds a payment method, resume in this exact order:
+
+1. Reload or retry the Blueprint and review the displayed recurring price before creating resources.
+2. Enter the local MiniMax-compatible key as the secret `PI_API_KEY`; never paste it into Git or a `VITE_` variable.
+3. Apply the Blueprint and wait for `0xrip-api` to become healthy.
+4. Record the exact `*.onrender.com` origin and verify `/health` and `/api/roles`.
+5. Add that origin as `VITE_API_URL` for Vercel Preview and Production.
+6. Deploy Preview, then deploy Production with `vercel deploy . --prod -y`.
+7. Replace this paused record with the real API and website URLs, push the documentation commit, tag that commit as `v0.4.0`, and push the tag.
+
 ## Prerequisites
 
 - Bun and the Vercel CLI are installed.
 - The repository is linked to the Vercel project `0xrip`.
 - The GitHub remote is `git@github.com:yangjingo/0xRIP.git`.
-- A Render web service has been created from the repository.
-- The Render service has its persistent disk mounted at `/var/data`.
+- For an existing deployment, a Render web service has been created from the repository.
+- For an existing deployment, the Render service has its persistent disk mounted at `/var/data`.
 - The MiniMax API key is available, but is never committed to Git.
 
 ## Tools used for the v0.4.0 release
 
-| Tool | Role in the deployment |
-| --- | --- |
-| Bun | Install the locked dependency graph, run TypeScript checks and tests, build the Vite bundle, and execute the SQLite restart smoke test. |
-| Git and GitHub | Publish the versioned source that Render pulls from `main`, and retain the `v0.4.0` release tag. |
-| Chrome with the ChatGPT Chrome Extension | Configure the authenticated Render and Vercel dashboards without exposing account sessions or secrets in the repository. |
-| Render Dashboard and Blueprint | Create the Bun API service, apply `render.yaml`, attach the persistent disk, and store the MiniMax key as a secret. |
-| Vercel CLI and Dashboard | Inspect the linked `0xrip` project, set the public API origin for Preview and Production, and publish the frontend. |
-| PowerShell | Run local verification and proxy-safe health checks on Windows. |
+| Tool | Role in the deployment | v0.4.0 state |
+| --- | --- | --- |
+| Bun | Install the locked dependency graph, run TypeScript checks and tests, build the Vite bundle, and execute the SQLite restart smoke test. | Completed |
+| Git and GitHub | Publish the source that Render pulls from `main`; push the final documented release tag after deployment. | Source pushed; tag deferred |
+| Chrome with the ChatGPT Chrome Extension | Configure the authenticated Render and Vercel dashboards without exposing account sessions or secrets in the repository. | Render inspected; payment handoff pending |
+| Render Dashboard and Blueprint | Create the Bun API service, apply `render.yaml`, attach the persistent disk, and store the MiniMax key as a secret. | Blueprint validated; resource creation pending |
+| Vercel CLI and Dashboard | Inspect the linked `0xrip` project, set the public API origin for Preview and Production, and publish the frontend. | Project inspected; environment and final deploy pending |
+| PowerShell | Run local verification, Git operations, and proxy-safe health checks on Windows. | Completed for the local release gate |
 
-The operational sequence used for this release is:
+The target operational sequence for this release is:
 
 ```text
 apply repository changes
