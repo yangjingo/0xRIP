@@ -2,6 +2,7 @@ import { chromium, expect, type Browser, type BrowserContext, type Page } from '
 import { createServer as createHttpServer, type Server as HttpServer } from 'node:http'
 import { join } from 'node:path'
 import { createServer, type ViteDevServer } from 'vite'
+import { DEFAULT_ROLES } from '../../src/role/catalog.ts'
 
 const ROOT = join(import.meta.dirname, '..', '..')
 const BASELINE = join(import.meta.dirname, 'baseline')
@@ -22,6 +23,12 @@ interface WebGLDebugState {
   speaking: boolean
   suggestionsVisible: boolean
   selectedSuggestion: number
+  agentCount: number
+  panelOpen: boolean
+  cursor: number
+  historyDepth: number
+  keyStrike: number
+  experience: 'isometric-memorial'
 }
 
 declare global {
@@ -31,10 +38,11 @@ declare global {
 }
 
 function startFixtureApi(): Promise<HttpServer> {
-  const grave = {
-    id: '0xDEADBEEF', name: 'Satoshi', epitaph: 'The genesis block remains eternal.',
-    date: '2009-01-03', skillType: 'immortal', position: [0, 5, 0], videoStatus: 'none',
-  }
+  const graves = DEFAULT_ROLES.map((role) => ({
+    id: role.id, name: role.name, epitaph: role.epitaph,
+    date: '2026-08-09', skillType: role.slug, position: role.position, videoStatus: 'none',
+  }))
+  const grave = graves[0]
   const dream = {
     id: '0xDREAM', prompt: 'Static gathers into the shape of a remembered sunrise.',
     videoUrl: null, status: 'generating', createdAt: '2026-08-01T00:00:00.000Z',
@@ -47,7 +55,7 @@ function startFixtureApi(): Promise<HttpServer> {
       response.writeHead(204).end()
     } else if (path === '/api/graves' && request.method === 'GET') {
       response.setHeader('Content-Type', 'application/json')
-      response.end(JSON.stringify([grave]))
+      response.end(JSON.stringify(graves))
     } else if (/^\/api\/summon\/[^/]+\/session$/.test(path) && request.method === 'POST') {
       response.setHeader('Content-Type', 'application/json')
       response.end(JSON.stringify({ session_id: 'visual-session', grave_id: grave.id }))
@@ -107,7 +115,10 @@ async function preparePage(page: Page) {
     window.AudioContext = class FixtureAudioContext {};
   `)
   await page.goto(webUrl, { waitUntil: 'domcontentloaded' })
-  await page.waitForFunction(() => window.__RIP_WEBGL__?.signal === 'STABLE')
+  await page.waitForFunction(() => (
+    window.__RIP_WEBGL__?.signal === 'STABLE'
+    && window.__RIP_WEBGL__.agentCount > 0
+  ))
   const application = page.getByRole('application', { name: '0xRIP WebGL terminal graveyard' })
   await expect(application).toBeVisible()
   await expect(page.locator('canvas')).toHaveCount(1)
@@ -116,10 +127,8 @@ async function preparePage(page: Page) {
 }
 
 async function clearInput(page: Page) {
-  const state = await readState(page)
-  for (let index = 0; index < state.input.length; index += 1) {
-    await page.keyboard.press('Backspace')
-  }
+  await page.keyboard.press('Control+A')
+  await page.keyboard.press('Control+K')
   await waitForState(page, (current) => current.input === '')
 }
 
@@ -182,13 +191,39 @@ async function checkViewport(browser: Browser, viewport: typeof viewports[number
 
   let state = await readState(page)
   expect(state.signal).toBe('STABLE')
+  expect(state.agentCount).toBe(DEFAULT_ROLES.length)
+  expect(state.experience).toBe('isometric-memorial')
   expect(state.ritualStage).toBe('arrive')
-  expect(state.lines).toContain('0xRIP — type / for commands.')
+  expect(state.panelOpen).toBe(false)
+  expect(state.lines).toContain('Click an Agent to open a channel. Type / for system commands.')
   await capture(page, 'arrival', viewport.name)
   mark('arrival')
 
+  await typeCommand(page, '/hep')
+  await page.keyboard.press('ArrowLeft')
+  await page.keyboard.type('l')
+  state = await waitForState(page, (current) => current.input === '/help' && current.cursor === 4)
+  expect(state.keyStrike).toBeGreaterThan(0)
+  await page.keyboard.press('Control+A')
+  await waitForState(page, (current) => current.cursor === 0)
+  await page.keyboard.press('Control+E')
+  await waitForState(page, (current) => current.cursor === 5)
+  await page.keyboard.press('Control+U')
+  await waitForState(page, (current) => current.input === '')
+  await page.keyboard.press('Control+Y')
+  await waitForState(page, (current) => current.input === '/help')
+  await page.keyboard.press('Escape')
+  await waitForState(page, (current) => !current.suggestionsVisible)
+  await page.keyboard.press('Enter')
+  state = await waitForState(page, (current) => current.historyDepth === 1 && current.input === '')
+  await page.keyboard.press('ArrowUp')
+  await waitForState(page, (current) => current.input === '/help')
+  await page.keyboard.press('Control+C')
+  await waitForState(page, (current) => current.input === '')
+
   await typeCommand(page, '/dr')
   state = await waitForState(page, (current) => current.suggestionsVisible)
+  expect(state.panelOpen).toBe(true)
   expect(state.suggestionsVisible).toBe(true)
   await page.keyboard.press('ArrowDown')
   await waitForState(page, (current) => current.selectedSuggestion === 1)
@@ -198,26 +233,31 @@ async function checkViewport(browser: Browser, viewport: typeof viewports[number
   await clearInput(page)
 
   await runCommand(page, '/help')
-  state = await waitForState(page, (current) => current.lines.some((line) => line.includes('/summon <id>')))
-  expect(state.lines.some((line) => line.includes('/summon <id>'))).toBe(true)
+  state = await waitForState(page, (current) => current.lines.some((line) => line.includes('/bury')))
+  expect(state.lines.some((line) => line.includes('/bury'))).toBe(true)
+  await capture(page, 'commands', viewport.name)
   await runCommand(page, '/clear')
   state = await waitForState(page, (current) => current.lines.length === 0)
   expect(state.lines).toEqual([])
+  expect(state.panelOpen).toBe(false)
   mark('commands')
 
-  await runCommand(page, '/summon 0xDEADBEEF')
+  await page.mouse.click(
+    viewport.width >= 1000 ? 540 : 110,
+    viewport.width >= 1000 ? 485 : 490,
+  )
   state = await waitForState(page, (current) => (
     current.mode === 'chat'
+    && current.panelOpen
     && current.selectedGraveId === '0xDEADBEEF'
     && current.ritualStage === 'summon'
   ))
-  expect(state.lines.some((line) => line.includes('Channel open: Satoshi [0xDEADBEEF]'))).toBe(true)
+  expect(state.lines.some((line) => line.includes('Agent linked: Satoshi [0xDEADBEEF]'))).toBe(true)
   await capture(page, 'selection', viewport.name)
   mark('selection')
 
   await checkBurial(context, viewport, viewport.name, errors)
   mark('burial')
-  await capture(page, 'summon', viewport.name)
 
   await runCommand(page, 'Do you remember?')
   state = await waitForState(page, (current) => (
@@ -230,6 +270,7 @@ async function checkViewport(browser: Browser, viewport: typeof viewports[number
   await runCommand(page, '/quit')
   state = await waitForState(page, (current) => (
     current.mode === 'cmd'
+    && !current.panelOpen
     && current.ritualStage === 'leave'
     && current.lines.includes('Channel closed.')
   ))

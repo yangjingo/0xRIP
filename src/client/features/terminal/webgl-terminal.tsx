@@ -3,10 +3,14 @@ import { useFrame, useThree } from '@react-three/fiber'
 import { useEffect, useMemo, useRef } from 'react'
 import * as THREE from 'three'
 import { BURIAL_STEPS } from '../burial/model'
-import { playClick } from '../../hooks/sound'
+import { playKeyStrike, type KeyStrikeKind } from '../../hooks/sound'
 import { useStore } from '../../store/store'
 import { terminalChrome } from './model'
-import { renderTerminalTexture, type TerminalTextureState } from './terminal-texture'
+import {
+  renderTerminalTexture,
+  terminalTextureMetrics,
+  type TerminalTextureState,
+} from './terminal-texture'
 import { useTerminalController } from './use-terminal'
 
 declare global {
@@ -21,35 +25,46 @@ declare global {
       speaking: boolean
       suggestionsVisible: boolean
       selectedSuggestion: number
+      agentCount: number
+      panelOpen: boolean
+      cursor: number
+      historyDepth: number
+      keyStrike: number
+      experience: 'isometric-memorial'
     }
   }
 }
 
-function createTextureCanvas(aspect: number) {
+function createTextureCanvas(width: number, height: number) {
+  const metrics = terminalTextureMetrics(width, height, window.devicePixelRatio)
   const canvas = document.createElement('canvas')
-  canvas.width = aspect < 1 ? 720 : 1280
-  canvas.height = Math.round(canvas.width / aspect)
+  canvas.width = metrics.backingWidth
+  canvas.height = metrics.backingHeight
+  canvas.dataset.pixelRatio = String(metrics.pixelRatio)
+  canvas.dataset.logicalWidth = String(metrics.logicalWidth)
+  canvas.dataset.logicalHeight = String(metrics.logicalHeight)
   return canvas
 }
 
 export function WebGLTerminal() {
   const terminal = useTerminalController()
-  const { connectionStatus, ritualStage } = useStore()
+  const { connectionStatus, ritualStage, graves } = useStore()
   const size = useThree((state) => state.size)
   const invalidate = useThree((state) => state.invalidate)
   const aspect = size.width / Math.max(1, size.height)
-  const canvas = useMemo(() => createTextureCanvas(aspect), [aspect])
+  const canvas = useMemo(() => createTextureCanvas(size.width, size.height), [size.height, size.width])
   const texture = useMemo(() => {
     const next = new THREE.CanvasTexture(canvas)
     next.colorSpace = THREE.SRGBColorSpace
     next.minFilter = THREE.LinearFilter
     next.magFilter = THREE.LinearFilter
+    next.generateMipmaps = false
     return next
   }, [canvas])
   const lastPhotoRequest = useRef(0)
   const lastAnimatedFrame = useRef(-1)
-  const inputBuffer = useRef(terminal.input)
-  inputBuffer.current = terminal.input
+  const keyStrike = useRef(0)
+  const lastStrikeAt = useRef(-Infinity)
 
   const chrome = terminalChrome(
     terminal.mode,
@@ -68,11 +83,19 @@ export function WebGLTerminal() {
     hint: chrome.hint,
     prompt: chrome.prompt,
     selectedGraveId: terminal.selectedGrave?.id,
+    selectedGraveName: terminal.selectedGrave?.name,
+    selectedEpitaph: terminal.selectedGrave?.epitaph,
+    agentCount: graves.length,
     signal: connectionStatus,
     ritualStage,
     suggestions: terminal.suggestions.suggestions,
     selectedSuggestion: terminal.suggestions.selected,
     suggestionsVisible: terminal.suggestions.visible,
+    panelOpen: terminal.panelOpen,
+    cursor: terminal.cursor,
+    historyDepth: terminal.historyDepth,
+    keyStrike: keyStrike.current,
+    keyImpact: 0,
   }
   const renderStateRef = useRef(renderState)
   renderStateRef.current = renderState
@@ -82,64 +105,82 @@ export function WebGLTerminal() {
     texture.needsUpdate = true
     invalidate()
   }, [canvas, texture, terminal.lines, terminal.input, terminal.busy, terminal.speaking,
-    terminal.scrollOffset, terminal.mode, terminal.burialStep, terminal.selectedGrave?.id,
+    terminal.scrollOffset, terminal.mode, terminal.panelOpen, terminal.cursor, terminal.historyDepth,
+    terminal.burialStep, terminal.selectedGrave?.id,
     terminal.suggestions.suggestions, terminal.suggestions.selected, terminal.suggestions.visible,
-    connectionStatus, ritualStage, invalidate])
+    connectionStatus, graves.length, ritualStage, invalidate])
 
   useFrame(({ clock }) => {
-    const interval = terminal.busy || terminal.speaking ? 0.12 : 0.5
+    const keyImpact = Math.max(0, 1 - (performance.now() - lastStrikeAt.current) / 90)
+    renderStateRef.current.keyImpact = keyImpact
+    renderStateRef.current.keyStrike = keyStrike.current
+    const interval = keyImpact > 0 ? 0.016 : terminal.busy || terminal.speaking ? 0.12 : 0.5
     const frame = Math.floor(clock.elapsedTime / interval)
     if (frame === lastAnimatedFrame.current) return
     lastAnimatedFrame.current = frame
     renderTerminalTexture(canvas, renderStateRef.current, clock.elapsedTime)
     texture.needsUpdate = true
+    if (keyImpact > 0) invalidate()
   })
 
   useEffect(() => {
+    const strike = (kind: KeyStrikeKind) => {
+      keyStrike.current += 1
+      lastStrikeAt.current = performance.now()
+      renderStateRef.current.keyStrike = keyStrike.current
+      renderStateRef.current.keyImpact = 1
+      playKeyStrike(kind)
+      invalidate()
+    }
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.ctrlKey || event.metaKey || event.altKey) return
+      if (event.isComposing) return
+      if ((event.ctrlKey || event.metaKey) && event.shiftKey && event.key.toLowerCase() === 'c') {
+        event.preventDefault()
+        if (terminal.input) void navigator.clipboard?.writeText(terminal.input).catch(() => {})
+        strike('control')
+        return
+      }
       if (event.key === 'PageUp' || event.key === 'PageDown') {
         event.preventDefault()
         terminal.scroll(event.key === 'PageUp' ? 5 : -5)
+        strike('control')
         return
       }
-      if (event.key === 'Backspace') {
+      if (event.key.length === 1 && !event.ctrlKey && !event.metaKey && !event.altKey) {
         event.preventDefault()
-        const next = inputBuffer.current.slice(0, -1)
-        inputBuffer.current = next
-        terminal.onInput(next)
-        return
-      }
-      if (event.key.length === 1) {
-        event.preventDefault()
-        if (!terminal.busy) {
-          playClick()
-          const next = inputBuffer.current + event.key
-          inputBuffer.current = next
-          terminal.onInput(next)
-        }
+        terminal.insertText(event.key)
+        if (!terminal.busy) strike(event.key === ' ' ? 'space' : 'key')
         return
       }
       terminal.onKeyDown(event)
+      if (!['Shift', 'Control', 'Alt', 'Meta', 'CapsLock'].includes(event.key)) {
+        strike(event.key === 'Enter' ? 'enter' : 'control')
+      }
     }
     const onPaste = (event: ClipboardEvent) => {
       const text = event.clipboardData?.getData('text')
       if (!text) return
       event.preventDefault()
-      const next = inputBuffer.current + text.replace(/[\r\n]+/g, ' ')
-      inputBuffer.current = next
-      terminal.onInput(next)
+      terminal.insertText(text.replace(/[\r\n]+/g, ' '))
+      strike('control')
+    }
+    const onCompositionEnd = (event: CompositionEvent) => {
+      if (!event.data) return
+      terminal.insertText(event.data)
+      strike('key')
     }
     const onWheel = (event: WheelEvent) => terminal.scroll(event.deltaY < 0 ? 3 : -3)
     window.addEventListener('keydown', onKeyDown)
     window.addEventListener('paste', onPaste)
+    window.addEventListener('compositionend', onCompositionEnd)
     window.addEventListener('wheel', onWheel, { passive: true })
     return () => {
       window.removeEventListener('keydown', onKeyDown)
       window.removeEventListener('paste', onPaste)
+      window.removeEventListener('compositionend', onCompositionEnd)
       window.removeEventListener('wheel', onWheel)
     }
-  }, [terminal])
+  }, [invalidate, terminal])
 
   useEffect(() => {
     if (!terminal.photoRequest || terminal.photoRequest === lastPhotoRequest.current) return
@@ -165,10 +206,17 @@ export function WebGLTerminal() {
       speaking: terminal.speaking,
       suggestionsVisible: terminal.suggestions.visible,
       selectedSuggestion: terminal.suggestions.selected,
+      agentCount: graves.length,
+      panelOpen: terminal.panelOpen,
+      cursor: terminal.cursor,
+      historyDepth: terminal.historyDepth,
+      keyStrike: keyStrike.current,
+      experience: 'isometric-memorial',
     }
     return () => { delete window.__RIP_WEBGL__ }
-  }, [connectionStatus, ritualStage, terminal.input, terminal.lines, terminal.mode,
-    terminal.selectedGrave?.id, terminal.speaking, terminal.suggestions.selected,
+  }, [connectionStatus, graves.length, ritualStage, terminal.input, terminal.lines, terminal.mode,
+    terminal.selectedGrave?.id, terminal.speaking, terminal.panelOpen, terminal.cursor,
+    terminal.historyDepth, terminal.suggestions.selected,
     terminal.suggestions.visible])
 
   useEffect(() => () => texture.dispose(), [texture])
@@ -185,7 +233,7 @@ export function WebGLTerminal() {
         near={0.1}
         far={100}
       />
-      <mesh scale={[aspect * 2, 2, 1]}>
+      <mesh scale={[aspect * 2, 2, 1]} raycast={() => null}>
         <planeGeometry args={[1, 1]} />
         <meshBasicMaterial map={texture} transparent depthTest={false} toneMapped={false} />
       </mesh>

@@ -34,14 +34,16 @@ function App() {
       aria-label="0xRIP WebGL terminal graveyard"
       role="application"
       tabIndex={0}
-      dpr={reducedMotion ? 1 : [1, 1.5]}
+      dpr={reducedMotion ? 1 : [1, 2]}
       frameloop={reducedMotion ? 'demand' : 'always'}
+      orthographic
       shadows={{ type: THREE.PCFShadowMap }}
-      camera={{ position: [50, 70, 50], fov: 35 }}
+      camera={{ position: [34, 30, 34], zoom: 30, near: 0.1, far: 220 }}
       gl={{
         antialias: true,
         powerPreference: 'high-performance',
         toneMapping: THREE.ACESFilmicToneMapping,
+        toneMappingExposure: 1.05,
       }}
     >
       <Scene />

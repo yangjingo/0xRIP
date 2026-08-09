@@ -14,6 +14,13 @@ export interface ChatAgent {
     message: string,
     signal?: AbortSignal,
   ) => Promise<string>
+  streamChat?: (
+    grave: ReturnType<typeof rowToGrave>,
+    sessionId: string,
+    message: string,
+    onDelta: (delta: string) => void,
+    signal?: AbortSignal,
+  ) => Promise<string>
 }
 
 export const defaultSummonRouteServices = {
@@ -91,11 +98,17 @@ export async function handleSummonRoutes(
         }
         try {
           emit('status', JSON.stringify({ status: 'thinking', session_id: sessionId }))
-          const reply = await agent.chat(graveView, sessionId, parsed.data.message, streamAbort.signal)
-          for (let index = 0; index < reply.length; index += 3) {
-            if (streamAbort.signal.aborted) break
-            emit('message', reply.slice(index, index + 3))
-            await Bun.sleep(20)
+          if (agent.streamChat) {
+            await agent.streamChat(
+              graveView,
+              sessionId,
+              parsed.data.message,
+              (delta) => emit('message', delta),
+              streamAbort.signal,
+            )
+          } else {
+            const reply = await agent.chat(graveView, sessionId, parsed.data.message, streamAbort.signal)
+            emit('message', reply)
           }
           if (!streamAbort.signal.aborted) emit('done', JSON.stringify({ session_id: sessionId }))
         } catch {

@@ -1,13 +1,40 @@
 import { describe, expect, test } from 'bun:test'
 import { fauxAssistantMessage, fauxProvider, fauxToolCall } from '@earendil-works/pi-ai'
 import type { Grave } from '../../src/shared/contracts'
-import { GhostAgent, type GhostTool } from '../../src/server/agent/loop'
+import { RoleAgent, resolvePiRuntimeConfig, type GhostTool } from '../../src/server/agent/loop'
 
 const grave: Grave = {
   id: '0xDEADBEEF', name: 'Satoshi', epitaph: 'Genesis remains', date: '2009-01-03', position: [0, 5, 0],
 }
 
-describe('Pi ghost agent', () => {
+describe('Pi Role Agent', () => {
+  test('detects the existing MiniMax Anthropic-compatible environment', () => {
+    const config = resolvePiRuntimeConfig({
+      ANTHROPIC_BASE_URL: 'https://api.minimaxi.com/anthropic',
+      ANTHROPIC_API_KEY: 'configured-secret',
+    })
+    expect(config).toEqual({
+      providerId: 'minimax-cn',
+      modelId: 'MiniMax-M2.7',
+      apiKey: 'configured-secret',
+    })
+  })
+
+  test('prefers explicit Pi MiniMax configuration over compatibility variables', () => {
+    const config = resolvePiRuntimeConfig({
+      PI_PROVIDER: 'minimax',
+      PI_MODEL: 'MiniMax-M3',
+      PI_API_KEY: 'pi-secret',
+      ANTHROPIC_BASE_URL: 'https://api.minimaxi.com/anthropic',
+      ANTHROPIC_API_KEY: 'compatibility-secret',
+    })
+    expect(config).toEqual({
+      providerId: 'minimax',
+      modelId: 'MiniMax-M3',
+      apiKey: 'pi-secret',
+    })
+  })
+
   test('executes a Pi tool turn and persists the final exchange', async () => {
     const faux = fauxProvider()
     faux.setResponses([
@@ -25,7 +52,7 @@ describe('Pi ghost agent', () => {
       async buildMessages() { return [{ role: 'system' as const, content: 'You are a quiet ghost.' }, { role: 'user' as const, content: 'Remember?' }] },
       async saveExchange(...args: unknown[]) { saved.push(args) },
     }
-    const agent = new GhostAgent(
+    const agent = new RoleAgent(
       [tool],
       context as never,
       { model: faux.getModel(), stream: faux.provider.streamSimple.bind(faux.provider) },
@@ -35,6 +62,25 @@ describe('Pi ghost agent', () => {
     expect(calls).toEqual([{ value: 'ashes' }])
     expect(saved).toEqual([[grave.id, 'session-1', 'Remember?', 'The signal remembers.']])
     expect(faux.state.callCount).toBe(2)
+  })
+
+  test('forwards native Pi text deltas before persisting the final exchange', async () => {
+    const faux = fauxProvider()
+    faux.setResponses([fauxAssistantMessage('Role output arrives incrementally.')])
+    const deltas: string[] = []
+    const saved: unknown[] = []
+    const context = {
+      async buildMessages() { return [{ role: 'system' as const, content: 'Role.' }, { role: 'user' as const, content: 'Speak.' }] },
+      async saveExchange(...args: unknown[]) { saved.push(args) },
+    }
+    const agent = new RoleAgent([], context as never, {
+      model: faux.getModel(), stream: faux.provider.streamSimple.bind(faux.provider),
+    })
+
+    const reply = await agent.streamChat(grave, 'session-stream', 'Speak.', (delta) => deltas.push(delta))
+    expect(deltas.length).toBeGreaterThan(0)
+    expect(deltas.join('')).toBe(reply)
+    expect(saved).toEqual([[grave.id, 'session-stream', 'Speak.', reply]])
   })
 
   test('stops a runaway tool loop after five turns', async () => {
@@ -47,7 +93,7 @@ describe('Pi ghost agent', () => {
       async buildMessages() { return [{ role: 'system' as const, content: 'Ghost.' }, { role: 'user' as const, content: 'Loop.' }] },
       async saveExchange() {},
     }
-    const agent = new GhostAgent([{
+    const agent = new RoleAgent([{
       name: 'echo_memory', description: 'Echo',
       input_schema: { type: 'object', properties: { value: { type: 'string' } }, required: ['value'] },
       async handler() { executions += 1; return 'continue' },
@@ -66,7 +112,7 @@ describe('Pi ghost agent', () => {
       async buildMessages() { return [{ role: 'system' as const, content: 'Ghost.' }, { role: 'user' as const, content: 'Hello.' }] },
       async saveExchange() { saved = true },
     }
-    const agent = new GhostAgent([], context as never, {
+    const agent = new RoleAgent([], context as never, {
       model: faux.getModel(), stream: faux.provider.streamSimple.bind(faux.provider),
     })
 

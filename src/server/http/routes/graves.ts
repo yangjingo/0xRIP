@@ -1,17 +1,17 @@
 import { CreateGraveRequestSchema, UpdateGraveRequestSchema, rowToGrave } from '../../../shared/contracts'
-import { createGrave, deleteGrave, ensureDefaultGrave, getGrave, listGraves, updateGrave } from '../../services/grave'
+import { createGrave, deleteGrave, ensureDefaultRoleNpcs, getGrave, listGraves, updateGrave } from '../../services/grave'
 import { addGravePhoto, listGraveMemories, setGraveVoice } from '../../services/grave-assets'
 import { readProfile, writeProfile } from '../../services/memory'
-import { listSkills } from '../../services/skills'
+import { listRoles } from '../../services/roles'
 import { listVoices, startBurialMedia } from '../../services/media'
 import { error, json } from '../responses'
 
 const MISSING_SOUL = 'ERROR: Soul not found.\n可能原因：[量子退相干] | [管理员删除] | [从未存在过]'
 
 export const defaultGraveRouteServices = {
-  createGrave, deleteGrave, ensureDefaultGrave, getGrave, listGraves, updateGrave,
+  createGrave, deleteGrave, ensureDefaultRoleNpcs, getGrave, listGraves, updateGrave,
   addGravePhoto, listGraveMemories, setGraveVoice,
-  readProfile, writeProfile, listSkills, listVoices, startBurialMedia,
+  readProfile, writeProfile, listRoles, listVoices, startBurialMedia,
 }
 
 export type GraveRouteServices = typeof defaultGraveRouteServices
@@ -24,7 +24,7 @@ export async function handleGraveRoutes(
   const method = req.method
 
   if (path === '/api/graves' && method === 'GET') {
-    await services.ensureDefaultGrave()
+    await services.ensureDefaultRoleNpcs()
     return json((await services.listGraves()).map(rowToGrave))
   }
   if (path === '/api/graves' && method === 'POST') {
@@ -38,7 +38,9 @@ export async function handleGraveRoutes(
     })
     return json(rowToGrave(row))
   }
-  if (path === '/api/skills' && method === 'GET') return json(await services.listSkills())
+  if ((path === '/api/roles' || path === '/api/skills') && method === 'GET') {
+    return json(await services.listRoles())
+  }
   if (path === '/api/voices' && method === 'GET') return json(await services.listVoices())
 
   const detail = path.match(/^\/api\/graves\/([^/]+)$/)

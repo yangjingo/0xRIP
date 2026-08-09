@@ -7,18 +7,31 @@ function ctx() { if (!audioCtx) audioCtx = new AudioContext(); return audioCtx }
 
 // ── SFX ──────────────────────────────────────────────────
 
-export function playClick() {
+export type KeyStrikeKind = 'key' | 'space' | 'control' | 'enter'
+
+export function playKeyStrike(kind: KeyStrikeKind = 'key') {
   try {
-    const c = ctx(); const t = c.currentTime; const d = 0.03
+    const c = ctx(); const t = c.currentTime
+    const d = kind === 'enter' ? 0.065 : kind === 'space' ? 0.042 : 0.032
     const sz = Math.floor(c.sampleRate * d)
     const buf = c.createBuffer(1, sz, c.sampleRate)
     const data = buf.getChannelData(0)
-    for (let i = 0; i < sz; i++) data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (sz * 0.15))
+    const decay = kind === 'enter' ? 0.24 : 0.14
+    for (let i = 0; i < sz; i++) data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (sz * decay))
     const s = c.createBufferSource(); s.buffer = buf
-    const bpf = c.createBiquadFilter(); bpf.type = 'bandpass'; bpf.frequency.value = 3000; bpf.Q.value = 0.8
-    const g = c.createGain(); g.gain.setValueAtTime(0.05, t); g.gain.exponentialRampToValueAtTime(0.001, t + d)
+    const bpf = c.createBiquadFilter(); bpf.type = 'bandpass'
+    bpf.frequency.value = kind === 'enter' ? 520 : kind === 'control' ? 1450 : kind === 'space' ? 980 : 2600 + Math.random() * 500
+    bpf.Q.value = kind === 'enter' ? 0.65 : 1.1
+    const g = c.createGain()
+    g.gain.setValueAtTime(kind === 'enter' ? 0.085 : kind === 'control' ? 0.045 : 0.052, t)
+    g.gain.exponentialRampToValueAtTime(0.001, t + d)
     s.connect(bpf).connect(g).connect(c.destination); s.start(t); s.stop(t + d)
+    if ('vibrate' in navigator) navigator.vibrate(kind === 'enter' ? 8 : 3)
   } catch {}
+}
+
+export function playClick() {
+  playKeyStrike('key')
 }
 
 export function playEnter() {

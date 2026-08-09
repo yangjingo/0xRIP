@@ -1,72 +1,51 @@
-# 0xRIP Product Story
+# Product Story
 
-**Files preserve evidence. 0xRIP creates a place to return to.**
+0xRIP is a persistent 3D world for meeting Agents that change through remembered experience. Its central promise is not “chat inside a scene.” Space gives an Agent a place in the world; evolving memory gives it continuity through time.
 
-0xRIP is a digital graveyard where memories become a bounded presence. A visitor enters a sparse 3D world, gives a memory a grave, and returns through one terminal. The project does not claim resurrection: every ghost is visibly an AI persona shaped by the identity, memories, and media entrusted to it.
+## The two systems
 
-## The Story
+### The world
 
-### 1. Arrive
+The visitor enters one WebGL surface rather than a dashboard. Architecture, paths, regions, objects, and moving NPCs are the interaction model. The current impossible memorial is the first authored region and the technical foundation for a larger open world.
 
-The visitor sees a quiet graveyard and a single prompt. There is no feed, dashboard, or profile editor competing for attention. Typing `/` reveals the available rituals.
+An Agent’s position and presence must eventually matter: where it lives, what it can perceive, whom it encounters, and how world events alter context. UI overlays should not replace spatial interaction.
 
-### 2. Bury
+### The Agent
 
-`/bury` turns scattered traces into one grave: a name, epitaph, date, persona, optional uploaded photo, chosen system voice, and requests for a generated requiem or memorial portrait. Burial gives the data a place and a boundary.
+There is one Pi Agent architecture, instantiated with a selected identity context. Model providers are replaceable inference engines; they do not own identity. The Agent persists continuity through:
 
-### 3. Summon
+- a profile that anchors identity;
+- recent conversation for working context;
+- episodic memories promoted from sessions;
+- versioned semantic memories that can be revised as understanding changes.
 
-`/summon <id>` moves the camera to the grave and opens a channel. Replies stream into the terminal; voice, ambient sound, and the grave’s requiem support the sense of presence without hiding that the speaker is generated.
+The Agent should evolve by correcting and consolidating what it knows, not by endlessly appending transcripts. A memory is traceable data, not a claim of consciousness.
 
-### 4. Return and remember
+## Current encounter
 
-The server records session exchanges as short-term files. API clients—not the current terminal—can promote one session or all sessions into long-term SQLite memory. A later summon can therefore carry continuity from earlier visits.
+1. Enter the 3D memorial.
+2. Discover one of the bundled Role identities or create another durable identity.
+3. Select its roaming NPC in the world.
+4. Open a channel and converse through the Pi Agent.
+5. Let stable facts, preferences, goals, and relationship changes revise semantic memory.
+6. Leave and return later to a context that remembers.
 
-### 5. Dream, then leave the channel
+The current command surface supports world management through `/bury`, `/list`, `/help`, `/clear`, and `/quit`. Conversation opens only by clicking an Agent in the world.
 
-`/dream <id>` transforms identity and memory fragments into an asynchronous video. `/dreams <id>` returns its status and result. `/quit` closes the current summon channel, returns the terminal to command mode, and stops ambience and requiem playback; it does not delete the selected grave or its memories.
+## Role Skills initialize the first inhabitants
 
-## What Makes It Distinct
+The 12 `src/role/*/SKILL.md` files are bundled behavioral contexts. Each one is materialized as a stable default NPC and injected into the shared Pi Agent runtime after that NPC is clicked. A Role that describes persona distillation begins as an onboarding Agent and evolves as the visitor supplies evidence.
 
-1. **The grave, not the chatbot, is the product object.** Identity, memory, media, and presence belong to one place that can be revisited.
-2. **Interaction is staged as ritual.** Camera focus, terminal state, streaming text, sound, and silence turn API calls into a coherent encounter.
-3. **One terminal is the only work surface.** Discovery, burial, conversation, dreams, and departure share one interaction contract; clicking a grave is spatial navigation, not a second control surface.
-4. **Multimodality carries narrative meaning.** A photo becomes remembered description; an epitaph can become portrait and requiem; accumulated memory can become a dream.
-5. **The framing stays honest and locally persisted.** The system preserves continuity without claiming authenticity, and private runtime data stays outside version control.
+The Skill initializes behavior but does not own identity. Stable IDs, profiles, sessions, and evolving memory remain local data, so changing a Skill or MiniMax model does not silently replace an Agent's history.
 
-## Product Contract
+## Product boundaries
 
-The recommended story arc is:
+- Never claim that an Agent is the original person represented by supplied data.
+- Keep durable memory inspectable, versioned, and provider independent.
+- Do not equate more model calls or generated media with evolution.
+- Prefer world actions and spatial consequences over additional dashboard panels.
+- Keep the 3D system and Agent system independently testable, joined by stable identity IDs and events.
 
-```text
-ARRIVE -> BURY -> SUMMON -> DREAM -> LEAVE CHANNEL
-                    |
-                 REMEMBER
-                    |
-              NEXT ARRIVAL
-```
+## Success
 
-`REMEMBER` is the continuity layer between visits, not a command or required screen. This arc is a narrative, not a forced state machine: an existing grave can be summoned or asked to dream directly, and supporting commands may be used whenever command mode permits. The refactor must make these existing paths clearer and more reliable without adding a new verb, screen, provider, or persistence concept.
-
-## Language
-
-- **Grave:** the persisted container for identity, memories, and media.
-- **Soul:** the product-level identity assembled from a grave’s material.
-- **Persona:** the selected skill and prompt rules that shape responses.
-- **Ghost:** the soul’s active conversational voice during summon.
-- **Presence:** the combined UI state created by focus, text, sound, and motion.
-
-## Data Boundary
-
-“Local” describes persistence, not inference. Profiles, relevant memory context, chat messages, and generation prompts may leave the device for MiniMax processing. `.rip/` keeps the project’s durable copy local and uncommitted; it does not make the system offline or guarantee that provider-side data handling is local.
-
-Burial creates the grave before optional requiem or portrait generation necessarily finishes. Those media jobs may fail without invalidating the grave’s identity or text interaction.
-
-## Product Principles
-
-- **Ritual over management:** one meaningful action at a time.
-- **Presence over spectacle:** media supports the encounter instead of becoming a demo reel.
-- **Continuity over imitation:** memory creates coherence, not proof of identity.
-- **Local persistence:** `.rip/` contains private runtime data and stays uncommitted; remote inference is disclosed.
-- **Restraint over surface area:** deepen the existing loop before expanding it.
-- **Explicit boundaries:** generated personas are labeled honestly; destructive user flows require confirmation; low-level API deletion remains the caller’s responsibility.
+The product succeeds when returning visitors notice both kinds of continuity: the world has become a place they understand, and the Agent remembers enough to have genuinely changed. Visual spectacle without memory is a scene demo; memory without a world is another chatbot.

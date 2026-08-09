@@ -1,24 +1,32 @@
 # Changelog
 
-## Unreleased — 2026-08-08
+## Unreleased
+
+## v0.4.0 — 2026-08-09
 
 ### Architecture and deployment
+- Moved bundled Skills into `src/role/`, added a stable 12-Role catalog, and idempotently materialized every Role as a default NPC whose Skill initializes the shared Pi Agent context.
 - Modularized the Bun API into composition, route, service, agent, database, and runtime-path boundaries.
 - Split shared wire contracts by domain and separated filesystem memory work from SQLite long-term storage.
 - Centralized terminal commands, client transport, runtime IDs, and ritual feature hooks.
-- Added persistent Render deployment, production mmx authentication, and restart-persistence verification.
+- Added persistent Render deployment and restart-persistence verification.
+- Removed the legacy CLI authentication launcher, provider state, subprocess adapters, and five media tools.
+- Added provider-independent, versioned SQLite memory plus the Pi Agent `evolve_memory` tool.
 - Added contract, architecture, migration, adapter, Pi agent, and deterministic visual tests.
 
 ### WebGL interface
 - Moved every visible terminal, command suggestion, signal, and ritual marker into a Three.js CanvasTexture HUD.
 - Reduced the browser surface to one WebGL canvas while preserving keyboard, paste, scroll, grave selection, streaming, audio, and file-picking workflows.
 - Removed the obsolete DOM terminal, Tailwind/PostCSS toolchain, and Framer Motion dependency.
+- Reframed the world as an original fixed-view impossible memorial with orthographic geometry, aligned bridge illusions, authored shrines, and a stone/void/rust-signal palette.
+- Added one roaming, selectable Agent NPC per Grave; empty `Enter` links a selected NPC to the existing Pi-powered summon channel.
 
 ### Documentation cleanup
 - Added a current-state architecture reference and an evidence-backed implementation limitation register.
 - Removed the repository-level `CLAUDE.md` and consolidated current design guidance in `docs/ui/DESIGN.md`.
 - Removed the unmaintained v0.3 presentation deck and its unused legacy logo asset.
 - Removed stale skill-loader mappings/comments and made the persistence smoke test proxy-safe with actionable child-process diagnostics.
+- Removed the obsolete refactor diary; bundled Skills now serve as Role initialization contexts under `src/role/`.
 
 ## v0.3.0 — 2026-05-23
 
@@ -55,7 +63,7 @@
 - Ghost replies stream character-by-character via SSE
 - Ambient drone audio on summon (Web Audio API), fades out on `/quit`
 - Ora spinner during thinking state
-- TTS playback of ghost replies via `mmx speech synthesize`
+- TTS playback of ghost replies via the then-current speech provider
 - Typing sound effects (key click, enter thock)
 
 ### Backend
@@ -69,8 +77,8 @@
 
 ### Fixes
 - DB path: `join()` replaces fragile regex on Windows
-- `ANTHROPIC_BASE_URL` override from system env (DeepSeek → MiniMax)
-- mmx CLI installed and authenticated for TTS/image/music/video
+- Provider base URL override from the system environment
+- Provider CLI installed and authenticated for TTS/image/music/video
 
 ---
 
@@ -78,8 +86,8 @@
 
 ### Backend (TypeScript + Bun)
 - Bun.serve() HTTP server with 19 REST endpoints
-- GhostAgent: tool-use loop with MiniMax M2.7 (Anthropic-compatible endpoint)
-- 5 mmx CLI tools: image, music, video, speech, vision
+- GhostAgent: provider-backed tool-use loop
+- Five legacy CLI tools: image, music, video, speech, vision
 - ContextManager: memory injection + sliding window (10 turns)
 - Dual memory: .rip/ filesystem (short-term) + SQLite (long-term)
 - Drizzle ORM schema: graves, sessions, memories

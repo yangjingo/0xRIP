@@ -1,6 +1,6 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { HELP_LINES } from '../../../shared/commands'
-import { startRequiem, stopRequiem, playEnter } from '../../hooks/sound'
+import { stopRequiem, playEnter } from '../../hooks/sound'
 import { useStore } from '../../store/store'
 import { useBurialRitual } from '../burial/use-burial'
 import { useDreamRitual } from '../dreams/use-dreams'
@@ -15,26 +15,33 @@ import {
   type TerminalMode,
 } from './model'
 import { completeSuggestion, moveSuggestion } from './suggestions'
+import { createTtyBuffer, reduceTtyBuffer, type TtyAction } from './tty'
 import { useSuggestions } from './use-suggestions'
 
 export interface TerminalKeyEvent {
   key: string
+  ctrlKey: boolean
+  metaKey: boolean
+  altKey: boolean
+  shiftKey: boolean
   preventDefault(): void
 }
 
 export function useTerminalController() {
   const {
-    graves, setGraves, selectGrave, selectedGrave,
+    graves, setGraves, selectedGrave, agentLinkRequest,
     sessionId, setSessionId, setRitualStage,
   } = useStore()
   const suggestions = useSuggestions(graves)
   const [lines, setLines] = useState<TerminalLine[]>(INITIAL_LINES)
-  const [input, setInput] = useState('')
+  const [tty, setTtyState] = useState(createTtyBuffer)
+  const ttyRef = useRef(tty)
   const [busy, setBusy] = useState(false)
   const [speaking, setSpeaking] = useState(false)
   const [mode, setMode] = useState<TerminalMode>('cmd')
   const [scrollOffset, setScrollOffset] = useState(0)
   const [photoRequest, setPhotoRequest] = useState(0)
+  const [panelOpen, setPanelOpen] = useState(false)
 
   const append = useCallback((...next: TerminalLine[]) => {
     setLines((current) => [...current, ...next])
@@ -45,6 +52,7 @@ export function useTerminalController() {
   }, [])
   const finishBurial = useCallback(() => {
     setMode('cmd')
+    setPanelOpen(false)
     setRitualStage('arrive')
   }, [setRitualStage])
   const requestPhoto = useCallback(() => setPhotoRequest((request) => request + 1), [])
@@ -54,19 +62,32 @@ export function useTerminalController() {
     graves, setGraves, append, requestPhoto, finish: finishBurial,
   })
   const dreams = useDreamRitual({ append, enterDream })
-  const sendChat = useSummonRitual({
+  const chat = useSummonRitual({
     mode, selectedGrave, sessionId, setSessionId,
     append, replaceLast, setBusy, setSpeaking,
   })
 
+  const editTty = useCallback((action: TtyAction) => {
+    const next = reduceTtyBuffer(ttyRef.current, action)
+    ttyRef.current = next
+    setTtyState(next)
+    suggestions.update(next.value)
+    if (next.value) setPanelOpen(true)
+    return next
+  }, [suggestions])
+
   useEffect(() => {
-    if (selectedGrave && mode === 'cmd') {
-      append(
-        { text: `Selected: ${selectedGrave.id}  ${selectedGrave.name}`, type: 'system' },
-        { text: `  "/summon ${selectedGrave.id}" to open channel.`, type: 'system' },
-      )
-    }
-  }, [append, mode, selectedGrave?.id])
+    if (!selectedGrave || !agentLinkRequest) return
+    setSessionId(null)
+    setPanelOpen(true)
+    setMode('chat')
+    setRitualStage('summon')
+    append(
+      { text: `Agent linked: ${selectedGrave.name} [${selectedGrave.id}]`, type: 'system' },
+      { text: `"${selectedGrave.epitaph}"`, type: 'ghost' },
+      { text: 'Channel ready. Speak below; /quit closes it.', type: 'system' },
+    )
+  }, [agentLinkRequest])
 
   const execute = useCallback(async (raw: string) => {
     const plan = planCommand(raw)
@@ -84,36 +105,11 @@ export function useTerminalController() {
         append(...graveListLines(graves))
         return
       case '/bury':
+        setPanelOpen(true)
         setMode(commandTransition('/bury').mode ?? 'bury')
         setRitualStage(commandTransition('/bury').stage ?? 'bury')
         burial.start()
         return
-      case '/summon': {
-        const [graveId, ...words] = plan.args
-        if (!graveId) {
-          append({ text: 'Usage: /summon <id> [msg]', type: 'error' })
-          return
-        }
-        const grave = graves.find(({ id }) => id === graveId)
-        if (!grave) {
-          append({ text: `Soul not found: ${graveId}`, type: 'error' })
-          return
-        }
-        selectGrave(grave)
-        setRitualStage(commandTransition('/summon').stage ?? 'summon')
-        if (grave.requiemUrl) startRequiem(grave.requiemUrl)
-        if (words.length) {
-          await sendChat(grave, words.join(' '))
-          return
-        }
-        setMode('chat')
-        append(
-          { text: `Channel open: ${grave.name} [${graveId}]`, type: 'system' },
-          { text: `"${grave.epitaph}"`, type: 'ghost' },
-          { text: 'Speak. /quit to close.', type: 'system' },
-        )
-        return
-      }
       case '/dream': {
         const [graveId] = plan.args
         if (!graveId) {
@@ -134,76 +130,173 @@ export function useTerminalController() {
       }
       case '/clear':
         setLines([])
+        setPanelOpen(false)
         return
       case '/quit':
         {
         const transition = commandTransition('/quit')
         append({ text: 'Channel closed.', type: 'system' })
         setMode(transition.mode ?? 'cmd')
+        setPanelOpen(false)
         setRitualStage(transition.stage ?? 'leave')
         if (transition.stopRequiem) stopRequiem()
         return
         }
     }
-  }, [append, burial, dreams, graves, selectGrave, sendChat, setRitualStage])
+  }, [append, burial, dreams, graves, setRitualStage])
 
   const submit = useCallback(async () => {
     if (busy) return
+    const input = ttyRef.current.value
     const intent = classifySubmission(mode, input, Boolean(selectedGrave))
-    setInput('')
+    editTty({ type: 'commit' })
     suggestions.dismiss()
-    if (intent.type === 'ignore') return
+    if (intent.type === 'ignore') {
+      return
+    }
     if (intent.type !== 'chat') playEnter()
     if (intent.type === 'command') await execute(intent.raw)
     else if (intent.type === 'burial') await burial.submit(intent.response)
-    else if (intent.type === 'chat' && selectedGrave) await sendChat(selectedGrave, intent.message)
+    else if (intent.type === 'chat' && selectedGrave) await chat.send(selectedGrave, intent.message)
     else if (intent.type === 'missing-grave') append({ text: 'No grave selected.', type: 'error' })
     else if (intent.type === 'not-command') append({ text: 'Not a command. Type / for suggestions.', type: 'system' })
-  }, [append, burial, busy, execute, input, mode, selectedGrave, sendChat, suggestions])
+  }, [append, burial, busy, chat, editTty, execute, mode, selectedGrave, suggestions])
 
   const applySuggestion = useCallback(() => {
     const suggestion = suggestions.suggestions[suggestions.selected]
     if (!suggestion) return false
-    setInput(completeSuggestion(suggestion))
+    editTty({ type: 'replace', value: completeSuggestion(suggestion) })
     suggestions.dismiss()
     return true
-  }, [suggestions])
+  }, [editTty, suggestions])
 
   const onKeyDown = useCallback((event: TerminalKeyEvent) => {
+    const control = event.ctrlKey || event.metaKey
+    const lower = event.key.toLowerCase()
+
+    if (control) {
+      if (lower === 'c') {
+        event.preventDefault()
+        chat.cancel()
+        const interrupted = ttyRef.current.value
+        if (interrupted || busy) append({ text: `${interrupted}^C`, type: 'input' })
+        editTty({ type: 'clear' })
+        return
+      }
+      if (lower === 'd') {
+        event.preventDefault()
+        if (ttyRef.current.value) {
+          editTty({ type: 'delete' })
+        } else if (mode === 'chat') {
+          append({ text: 'logout', type: 'system' })
+          setMode('cmd')
+          setPanelOpen(false)
+          setRitualStage('leave')
+          stopRequiem()
+        } else {
+          setPanelOpen(false)
+        }
+        return
+      }
+      const controlAction: Partial<Record<string, TtyAction>> = {
+        a: { type: 'home' },
+        e: { type: 'end' },
+        b: { type: 'move', direction: -1 },
+        f: { type: 'move', direction: 1 },
+        h: { type: 'backspace' },
+        k: { type: 'kill-after' },
+        u: { type: 'kill-before' },
+        w: { type: 'kill-word', direction: -1 },
+        y: { type: 'yank' },
+        p: { type: 'history', direction: -1 },
+        n: { type: 'history', direction: 1 },
+        r: { type: 'history-search' },
+      }
+      if (lower === 'l') {
+        event.preventDefault()
+        setLines([])
+        setScrollOffset(0)
+        return
+      }
+      const action = controlAction[lower]
+      if (action) {
+        event.preventDefault()
+        editTty(action)
+        return
+      }
+    }
+
+    if (event.altKey && lower === 'd') {
+      event.preventDefault()
+      editTty({ type: 'kill-word', direction: 1 })
+      return
+    }
+    if (event.altKey && (lower === 'b' || lower === 'f')) {
+      event.preventDefault()
+      editTty({ type: 'move', direction: lower === 'b' ? -1 : 1, word: true })
+      return
+    }
+    if (event.altKey && event.key === 'Backspace') {
+      event.preventDefault()
+      editTty({ type: 'kill-word', direction: -1 })
+      return
+    }
     if (event.key === 'Enter') {
       event.preventDefault()
       if (!suggestions.visible || !applySuggestion()) void submit()
       return
     }
-    if (!suggestions.visible) return
     if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
       event.preventDefault()
-      suggestions.setSelected((current) => moveSuggestion(
-        current,
-        event.key === 'ArrowDown' ? 'down' : 'up',
-        suggestions.suggestions.length,
-      ))
+      if (suggestions.visible) {
+        suggestions.setSelected((current) => moveSuggestion(
+          current,
+          event.key === 'ArrowDown' ? 'down' : 'up',
+          suggestions.suggestions.length,
+        ))
+      } else {
+        editTty({ type: 'history', direction: event.key === 'ArrowUp' ? -1 : 1 })
+      }
+    } else if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
+      event.preventDefault()
+      editTty({
+        type: 'move',
+        direction: event.key === 'ArrowLeft' ? -1 : 1,
+        word: event.ctrlKey || event.altKey,
+      })
+    } else if (event.key === 'Home') {
+      event.preventDefault()
+      editTty({ type: 'home' })
+    } else if (event.key === 'End') {
+      event.preventDefault()
+      editTty({ type: 'end' })
+    } else if (event.key === 'Backspace') {
+      event.preventDefault()
+      editTty({ type: 'backspace' })
+    } else if (event.key === 'Delete') {
+      event.preventDefault()
+      editTty({ type: 'delete' })
     } else if (event.key === 'Escape') {
       suggestions.dismiss()
     } else if (event.key === 'Tab') {
       event.preventDefault()
       applySuggestion()
     }
-  }, [applySuggestion, submit, suggestions])
+  }, [append, applySuggestion, busy, chat, editTty, mode, setRitualStage, submit, suggestions])
 
-  const onInput = useCallback((value: string) => {
-    setInput(value)
-    suggestions.update(value)
-  }, [suggestions])
+  const insertText = useCallback((text: string) => {
+    if (!busy) editTty({ type: 'insert', text })
+  }, [busy, editTty])
 
   const scroll = useCallback((delta: number) => {
     setScrollOffset((current) => Math.max(0, Math.min(lines.length, current + delta)))
   }, [lines.length])
 
   return {
-    lines, input, busy, speaking, mode, scrollOffset, photoRequest,
+    lines, input: tty.value, cursor: tty.cursor, historyDepth: tty.history.length,
+    busy, speaking, mode, scrollOffset, photoRequest, panelOpen,
     selectedGrave, burialStep: burial.step, suggestions,
-    scroll, onInput, onKeyDown, applySuggestion,
+    scroll, insertText, onKeyDown, applySuggestion,
     onPhotoSelected: burial.selectPhoto,
   }
 }

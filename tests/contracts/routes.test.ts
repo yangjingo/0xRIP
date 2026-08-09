@@ -14,7 +14,7 @@ const adapterApp = createApp({
   agent: { async chat() { return 'A voice through static.' } },
   graves: {
     async listVoices() { return ['voice-fixture'] },
-    async listSkills() {
+    async listRoles() {
       return [{
         slug: 'fixture', name: 'Fixture', description: 'A test persona', version: '1.0.0',
         userInvocable: true, category: 'Fixture', relationType: 'ai' as const,
@@ -64,9 +64,13 @@ describe('HTTP compatibility contract', () => {
     const response = await call('/api/graves')
     const graves = await response.json()
     expect(response.status).toBe(200)
+    expect(graves).toHaveLength(12)
     expect(graves[0]).toMatchObject({
-      id: '0xDEADBEEF', name: 'Satoshi', position: [0, 5, 0], videoStatus: 'none',
+      id: '0xDEADBEEF', name: 'Satoshi', skillType: 'immortal',
+      position: [0, 5, 0], videoStatus: 'none',
     })
+    expect(new Set(graves.map((grave: { skillType?: string }) => grave.skillType)).size).toBe(12)
+    expect((await (await call('/api/graves')).json())).toHaveLength(12)
   })
 
   test('keeps CORS and JSON error envelopes stable', async () => {
@@ -138,9 +142,11 @@ describe('HTTP compatibility contract', () => {
   })
 
   test('covers discovery, grave assets, summon services, media, and dream route shapes', async () => {
-    const skills = await adapterApp(new Request('http://0xrip.test/api/skills'))
-    expect(skills.status).toBe(200)
-    expect(await skills.json()).toEqual([expect.objectContaining({ slug: 'fixture', relationType: 'ai' })])
+    for (const path of ['/api/roles', '/api/skills']) {
+      const roles = await adapterApp(new Request(`http://0xrip.test${path}`))
+      expect(roles.status).toBe(200)
+      expect(await roles.json()).toEqual([expect.objectContaining({ slug: 'fixture', relationType: 'ai' })])
+    }
     expect(await (await adapterApp(new Request('http://0xrip.test/api/voices'))).json()).toEqual(['voice-fixture'])
 
     const createdResponse = await adapterApp(new Request('http://0xrip.test/api/graves', {
@@ -199,12 +205,24 @@ describe('HTTP compatibility contract', () => {
     ['/api/generate/image', {}],
     ['/api/generate/speech', {}],
     ['/api/generate/video', {}],
-  ])('validates %s before calling mmx', async (path, body) => {
+  ])('validates %s before calling a media provider', async (path, body) => {
     const response = await call(path, {
       method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
     })
     expect(response.status).toBe(422)
     expect(await response.json()).toHaveProperty('detail')
+  })
+
+  test('returns an explicit unavailable response when no media provider is configured', async () => {
+    const response = await call('/api/generate/image', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ prompt: 'a remembered place' }),
+    })
+    expect(response.status).toBe(503)
+    expect(await response.json()).toEqual({
+      detail: 'Image generation is not configured. 0xRIP currently runs a Pi text agent and local memory only.',
+    })
   })
 
   test.each([
@@ -267,6 +285,31 @@ describe('HTTP compatibility contract', () => {
     const chunks = [...body.matchAll(/event: message\ndata: (.+)/g)]
       .map((match) => JSON.parse(match[1]) as string).join('')
     expect(chunks).toBe('A voice through static.')
+  })
+
+  test('forwards native agent deltas without post-response character simulation', async () => {
+    const streamingApp = createApp({
+      agent: {
+        async chat() { throw new Error('non-streaming path must not run') },
+        async streamChat(_grave, _sessionId, _message, onDelta) {
+          onDelta('native ')
+          await Promise.resolve()
+          onDelta('delta')
+          return 'native delta'
+        },
+      },
+    })
+    const response = await streamingApp(new Request(
+      'http://0xrip.test/api/summon/0xDEADBEEF/chat/stream', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ message: 'Stream now' }),
+      },
+    ))
+    const body = await response.text()
+    const chunks = [...body.matchAll(/event: message\ndata: (.+)/g)]
+      .map((match) => JSON.parse(match[1]) as string)
+    expect(chunks).toEqual(['native ', 'delta'])
+    expect(body).toContain('event: done')
   })
 
   test('uses a redacted SSE error event when the agent fails', async () => {

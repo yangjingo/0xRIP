@@ -19,6 +19,8 @@ describe('database migrations', () => {
       .toEqual({ name: 'Legacy', voice_id: null, photos_json: null })
     expect(database.query("SELECT name FROM sqlite_master WHERE type='table' AND name='dreams'").get())
       .toEqual({ name: 'dreams' })
+    expect(database.query("SELECT name FROM sqlite_master WHERE type='table' AND name='agent_memories'").get())
+      .toEqual({ name: 'agent_memories' })
     database.close()
   })
 })

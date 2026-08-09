@@ -3,10 +3,12 @@ import { useThree } from '@react-three/fiber'
 import { useStore } from '../../store/store'
 import type { Grave as GraveData } from '../../store/store'
 import * as THREE from 'three'
+import { WORLD_PALETTE } from './palette'
+import type { WorldPosition } from './world-layout'
 
-interface GraveProps { data: GraveData }
+interface GraveProps { data: GraveData; position: WorldPosition }
 
-export const Grave = forwardRef<THREE.Group, GraveProps>(({ data }, ref) => {
+export const Grave = forwardRef<THREE.Group, GraveProps>(({ data, position }, ref) => {
   const { selectedGrave, selectGrave } = useStore()
   const canvas = useThree((state) => state.gl.domElement)
   const isSelected = selectedGrave?.id === data.id
@@ -14,38 +16,42 @@ export const Grave = forwardRef<THREE.Group, GraveProps>(({ data }, ref) => {
   return (
     <group
       ref={ref}
-      position={data.position}
+      position={position}
       onClick={(e) => { e.stopPropagation(); selectGrave(data) }}
       onPointerOver={(e) => { e.stopPropagation(); canvas.style.cursor = 'pointer' }}
       onPointerOut={() => { canvas.style.cursor = 'default' }}
     >
-      {/* Body — dark slab */}
-      <mesh position={[0, 1.75, 0]} castShadow receiveShadow>
-        <boxGeometry args={[1.8, 3.5, 1.6]} />
-        <meshStandardMaterial color="#0a0a0a" roughness={0.9} metalness={0.05} />
+      <mesh position={[0, -0.24, 0]} castShadow receiveShadow>
+        <boxGeometry args={[4.2, 0.48, 4.2]} />
+        <meshStandardMaterial color={WORLD_PALETTE.stone} roughness={0.9} />
       </mesh>
 
-      {/* Top cap */}
-      <mesh position={[0, 3.7, 0]} castShadow>
-        <cylinderGeometry args={[1.1, 1.3, 0.35, 8]} />
-        <meshStandardMaterial color="#1a1a1a" roughness={0.7} flatShading />
-      </mesh>
-
-      {/* Wireframe — visible on selection */}
-      <mesh position={[0, 1.75, 0]}>
-        <boxGeometry args={[1.85, 3.55, 1.65]} />
-        <meshBasicMaterial
-          color={isSelected ? '#ffffff' : '#222222'}
-          wireframe
-          transparent
-          opacity={isSelected ? 1 : 0.3}
+      <mesh position={[0, 1.1, 0]} rotation={[0, Math.PI / 4, 0]} castShadow receiveShadow>
+        <boxGeometry args={[1.5, 2.2, 1.5]} />
+        <meshStandardMaterial
+          color={isSelected ? WORLD_PALETTE.stoneLight : WORLD_PALETTE.stoneShade}
+          roughness={0.88}
+          metalness={0.02}
         />
       </mesh>
 
-      {/* Selection ring */}
+      <mesh position={[0, 2.65, 0]} castShadow>
+        <octahedronGeometry args={[0.95, 0]} />
+        <meshStandardMaterial
+          color={isSelected ? WORLD_PALETTE.signalLight : WORLD_PALETTE.ink}
+          roughness={0.75}
+          flatShading
+        />
+      </mesh>
+
+      <mesh position={[0, 1.1, 0.78]}>
+        <boxGeometry args={[0.16, 1.1, 0.05]} />
+        <meshBasicMaterial color={WORLD_PALETTE.signal} transparent opacity={isSelected ? 1 : 0.45} />
+      </mesh>
+
       <mesh position={[0, 0.04, 0]} rotation={[-Math.PI / 2, 0, 0]}>
-        <ringGeometry args={[2.2, 2.6, 32]} />
-        <meshBasicMaterial color="#ffffff" transparent opacity={isSelected ? 0.8 : 0} />
+        <ringGeometry args={[1.65, 1.82, 4]} />
+        <meshBasicMaterial color={WORLD_PALETTE.signalLight} transparent opacity={isSelected ? 0.9 : 0} />
       </mesh>
     </group>
   )

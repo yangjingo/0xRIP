@@ -6,8 +6,10 @@
  */
 
 import { db, eq } from '../db/client';
-import { graves, sessions, memories } from '../db/schema';
+import { agentMemories, graves, sessions, memories } from '../db/schema';
 import { generateGraveId } from '../runtime/ids';
+import { DEFAULT_ROLES } from '../../role/catalog';
+import { listRoles } from './roles';
 
 /** Inferred row type from the graves schema (Date for created_at). */
 type GraveRow = typeof graves.$inferSelect;
@@ -82,27 +84,42 @@ export async function deleteGrave(id: string): Promise<boolean> {
   if (!existing) return false;
 
   // Cascade: delete associated memories and sessions
+  await db.delete(agentMemories).where(eq(agentMemories.grave_id, id));
   await db.delete(memories).where(eq(memories.grave_id, id));
   await db.delete(sessions).where(eq(sessions.grave_id, id));
   await db.delete(graves).where(eq(graves.id, id));
   return true;
 }
 
-/**
- * Ensure the default "Satoshi" grave exists.
- * Called on startup when the graves table is empty.
- */
-export async function ensureDefaultGrave(): Promise<void> {
+/** Idempotently materialize every bundled Role Skill as one durable NPC. */
+export async function ensureDefaultRoleNpcs(): Promise<void> {
+  const availableRoles = new Set((await listRoles()).map((role) => role.slug));
   const existing = await listGraves();
-  if (existing.length > 0) return;
+  const claimedRoles = new Set(existing.map((grave) => grave.skill_type).filter(Boolean));
+  const claimedIds = new Map(existing.map((grave) => [grave.id, grave]));
 
-  await db.insert(graves).values({
-    id: '0xDEADBEEF',
-    name: 'Satoshi',
-    epitaph: 'The genesis block remains eternal.',
-    date: '2009-01-03',
-    position_x: 0,
-    position_y: 5,
-    position_z: 0,
-  });
+  for (const role of DEFAULT_ROLES) {
+    if (!availableRoles.has(role.slug) || claimedRoles.has(role.slug)) continue;
+    const idOwner = claimedIds.get(role.id);
+    if (idOwner) {
+      if (!idOwner.skill_type) {
+        await db.update(graves).set({ skill_type: role.slug }).where(eq(graves.id, role.id));
+        claimedRoles.add(role.slug);
+      }
+      continue;
+    }
+
+    await db.insert(graves).values({
+      id: role.id,
+      name: role.name,
+      epitaph: role.epitaph,
+      date: '2026-08-09',
+      skill_type: role.slug,
+      position_x: role.position[0],
+      position_y: role.position[1],
+      position_z: role.position[2],
+    });
+    claimedRoles.add(role.slug);
+    claimedIds.set(role.id, await getGrave(role.id) as GraveRow);
+  }
 }

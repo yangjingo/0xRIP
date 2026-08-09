@@ -1,85 +1,49 @@
-import { mkdir } from 'node:fs/promises'
-import { join } from 'node:path'
-import { db, eq } from '../db/client'
-import { graves } from '../db/schema'
-import { RIP_DIR } from '../runtime/paths'
-import { parseMmxJson, runMmx, runMmxJson } from './mmx'
+import type { graves } from '../db/schema'
 
 type GraveRow = typeof graves.$inferSelect
 
-function requiemLyrics(grave: Pick<GraveRow, 'name' | 'epitaph'>) {
-  return `[Intro]\nIn the void of 0xRIP...\n[Verse]\n${grave.name} remains, ${grave.epitaph}.\n[Chorus]\nData souls never die, they just fade away.`
+export class FeatureUnavailableError extends Error {
+  readonly status = 503
+
+  constructor(public readonly feature: string) {
+    super(`${feature} is not configured. 0xRIP currently runs a Pi text agent and local memory only.`)
+    this.name = 'FeatureUnavailableError'
+  }
+}
+
+function unavailable(feature: string): never {
+  throw new FeatureUnavailableError(feature)
 }
 
 export function startBurialMedia(
-  grave: GraveRow,
-  options: { requiem?: boolean; memorialImage?: boolean },
+  _grave: GraveRow,
+  _options: { requiem?: boolean; memorialImage?: boolean },
 ) {
-  const tasks: Promise<void>[] = []
-  if (options.requiem) {
-    tasks.push((async () => {
-      try {
-        const audio = await generateRequiem(grave)
-        await db.update(graves).set({ requiem_url: audio.audio_url }).where(eq(graves.id, grave.id))
-      } catch { /* Background generation is best effort. */ }
-    })())
-  }
-  if (options.memorialImage) {
-    tasks.push((async () => {
-      try {
-        const result = await runMmxJson<{ saved?: string[]; image_urls?: string[]; url?: string }>([
-          'image', 'generate', '--prompt',
-          `monochrome memorial portrait of ${grave.name}, dark ethereal atmosphere, ASCII terminal aesthetic, black and white`,
-          '--aspect-ratio', '1:1', '--output', 'json',
-        ], { timeout: 120_000 })
-        const url = result.saved?.[0] ?? result.image_urls?.[0] ?? result.url
-        if (url) await db.update(graves).set({ memorial_image_url: url }).where(eq(graves.id, grave.id))
-      } catch { /* Background generation is best effort. */ }
-    })())
-  }
-  void Promise.all(tasks)
+  // Media generation is intentionally not part of the core runtime.
 }
 
 export async function listVoices(): Promise<unknown[]> {
-  try { return await runMmxJson<unknown[]>(['speech', 'voices'], { timeout: 15_000 }) }
-  catch { return [] }
+  return []
 }
 
-export async function generateRequiem(grave: Pick<GraveRow, 'id' | 'name' | 'epitaph'>) {
-  await mkdir(RIP_DIR, { recursive: true })
-  const outFile = join(RIP_DIR, `requiem_${grave.id}_${Date.now()}.mp3`)
-  const raw = await runMmx([
-    'music', 'generate', '--prompt', 'ambient, ethereal, cyber graveyard',
-    '--lyrics', requiemLyrics(grave), '--out', outFile, '--output', 'json',
-  ], { timeout: 120_000 })
-  try {
-    const result = parseMmxJson<{ saved?: string; url?: string }>(raw, 'music generate')
-    return { audio_url: result.saved ?? result.url ?? outFile }
-  } catch { return { audio_url: outFile } }
+export async function generateRequiem(
+  _grave: Pick<GraveRow, 'id' | 'name' | 'epitaph'>,
+): Promise<{ audio_url: string }> {
+  return unavailable('Requiem generation')
 }
 
-export function generateImage(prompt: string, aspectRatio?: string) {
-  const args = ['image', 'generate', '--prompt', prompt, '--output', 'json']
-  if (aspectRatio) args.push('--aspect-ratio', aspectRatio)
-  return runMmx(args, { timeout: 120_000 })
+export async function generateImage(_prompt: string, _aspectRatio?: string): Promise<unknown> {
+  return unavailable('Image generation')
 }
 
-export async function generateSpeech(text: string, voice?: string) {
-  await mkdir(RIP_DIR, { recursive: true })
-  const outFile = join(RIP_DIR, `speech_${Date.now()}.mp3`)
-  const args = ['speech', 'synthesize', '--text', text, '--out', outFile, '--output', 'json']
-  if (voice) args.push('--voice', voice)
-  const raw = await runMmx(args, { timeout: 60_000 })
-  try {
-    const result = parseMmxJson<{ saved?: string; url?: string }>(raw, 'speech synthesize')
-    return { audio_url: result.saved ?? result.url ?? outFile }
-  } catch { return { audio_url: outFile } }
+export async function generateSpeech(_text: string, _voice?: string): Promise<{ audio_url?: string }> {
+  return unavailable('Speech generation')
 }
 
-export function generateVideo(prompt: string) {
-  return runMmx(['video', 'generate', '--prompt', prompt, '--async'], { timeout: 30_000 })
+export async function generateVideo(_prompt: string): Promise<unknown> {
+  return unavailable('Video generation')
 }
 
-export function getVideoTask(taskId: string) {
-  return runMmx(['video', 'task', 'get', '--task-id', taskId, '--output', 'json'])
+export async function getVideoTask(_taskId: string): Promise<unknown> {
+  return unavailable('Video generation')
 }

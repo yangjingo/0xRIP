@@ -8,4 +8,4 @@ const defaultDataDir = process.env.NODE_ENV === 'test'
 
 export const RIP_DIR = process.env.RIP_DATA_DIR ?? defaultDataDir
 export const DB_PATH = process.env.RIP_DB_PATH ?? join(RIP_DIR, '0xrip.db')
-export const SKILLS_DIR = process.env.RIP_SKILLS_DIR ?? join(PROJECT_ROOT, 'skills')
+export const ROLES_DIR = process.env.RIP_ROLES_DIR ?? join(PROJECT_ROOT, 'src', 'role')

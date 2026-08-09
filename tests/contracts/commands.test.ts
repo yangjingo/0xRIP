@@ -20,13 +20,13 @@ const satoshi: Grave = {
 describe('terminal command contract', () => {
   test('preserves the complete public command inventory', () => {
     expect(COMMANDS.map(({ cmd }) => cmd)).toEqual([
-      '/bury', '/summon', '/dream', '/dreams', '/list', '/help', '/clear', '/quit',
+      '/bury', '/dream', '/dreams', '/list', '/help', '/clear', '/quit',
     ])
   })
 
   test('normalizes command names while preserving arguments', () => {
-    expect(parseCommand('  /SuMmOn 0xDEADBEEF hello ')).toEqual({
-      command: '/summon', args: ['0xDEADBEEF', 'hello'],
+    expect(parseCommand('  /BuRy  Satoshi ')).toEqual({
+      command: '/bury', args: ['Satoshi'],
     })
     expect(isCommandName('/dream')).toBe(true)
     expect(isCommandName('/unknown')).toBe(false)
@@ -60,9 +60,9 @@ describe('terminal command contract', () => {
 
   test('filters, navigates, and completes command and grave suggestions', () => {
     expect(findSuggestions('/dr', [satoshi]).map(({ cmd }) => cmd)).toEqual(['/dream', '/dreams'])
-    const grave = findSuggestions('/summon sat', [satoshi])[0]
-    expect(grave).toEqual({ cmd: '0xDEADBEEF', desc: 'Satoshi', usage: '/summon 0xDEADBEEF' })
-    expect(completeSuggestion(grave)).toBe('/summon 0xDEADBEEF ')
+    const grave = findSuggestions('/dream sat', [satoshi])[0]
+    expect(grave).toEqual({ cmd: '0xDEADBEEF', desc: 'Satoshi', usage: '/dream 0xDEADBEEF' })
+    expect(completeSuggestion(grave)).toBe('/dream 0xDEADBEEF ')
     expect(moveSuggestion(0, 'down', 2)).toBe(1)
     expect(moveSuggestion(1, 'down', 2)).toBe(1)
     expect(moveSuggestion(1, 'up', 2)).toBe(0)

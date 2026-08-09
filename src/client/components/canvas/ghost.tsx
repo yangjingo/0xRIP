@@ -2,45 +2,49 @@ import { useRef, useEffect } from 'react'
 import { useFrame } from '@react-three/fiber'
 import { useStore } from '../../store/store'
 import * as THREE from 'three'
+import { WORLD_PALETTE } from './palette'
+import { graveWorldPosition } from './world-layout'
 
 export const Ghost = () => {
   const groupRef = useRef<THREE.Group>(null)
-  const { selectedGrave } = useStore()
-  const targetPos = useRef(new THREE.Vector3(5, 8, 5))
+  const { graves, selectedGrave, ritualStage } = useStore()
+  const targetPos = useRef(new THREE.Vector3())
 
   useEffect(() => {
     if (selectedGrave) {
+      const position = graveWorldPosition(graves, selectedGrave.id)
+      if (!position) return
       targetPos.current.set(
-        selectedGrave.position[0] + 2.5,
-        selectedGrave.position[1] + 3.5,
-        selectedGrave.position[2] + 2.5
+        position[0],
+        position[1] + 4.2,
+        position[2],
       )
     }
-  }, [selectedGrave])
+  }, [graves, selectedGrave])
 
   useFrame((state) => {
     if (!groupRef.current) return
-    groupRef.current.position.y += Math.sin(state.clock.elapsedTime * 1.8) * 0.008
-    groupRef.current.rotation.y += 0.004
-    groupRef.current.position.lerp(targetPos.current, 0.04)
+    const desired = targetPos.current.clone()
+    desired.y += Math.sin(state.clock.elapsedTime * 1.6) * 0.22
+    groupRef.current.position.lerp(desired, 0.045)
+    groupRef.current.rotation.y += 0.006
   })
+
+  if (!selectedGrave || !['summon', 'dream'].includes(ritualStage)) return null
 
   return (
     <group ref={groupRef}>
-      {/* Core */}
       <mesh>
-        <icosahedronGeometry args={[0.5, 1]} />
-        <meshStandardMaterial color="#1a1a1a" emissive="#111111" roughness={0.3} metalness={0.9} flatShading />
+        <octahedronGeometry args={[0.58, 0]} />
+        <meshStandardMaterial color={WORLD_PALETTE.ink} emissive={WORLD_PALETTE.signal} emissiveIntensity={0.5} roughness={0.45} flatShading />
       </mesh>
-      {/* Glow */}
       <mesh>
-        <icosahedronGeometry args={[1.0, 2]} />
-        <meshStandardMaterial color="#ffffff" emissive="#ffffff" emissiveIntensity={0.6} transparent opacity={0.15} />
+        <octahedronGeometry args={[1.05, 0]} />
+        <meshBasicMaterial color={WORLD_PALETTE.signalLight} wireframe transparent opacity={0.34} />
       </mesh>
-      {/* Wireframe */}
-      <mesh>
-        <icosahedronGeometry args={[1.3, 1]} />
-        <meshBasicMaterial color="#ffffff" wireframe transparent opacity={0.1} />
+      <mesh rotation={[-Math.PI / 2, 0, 0]}>
+        <ringGeometry args={[1.45, 1.5, 48]} />
+        <meshBasicMaterial color={WORLD_PALETTE.signal} transparent opacity={0.6} />
       </mesh>
     </group>
   )

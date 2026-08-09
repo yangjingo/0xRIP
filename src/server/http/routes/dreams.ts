@@ -14,8 +14,7 @@ export async function handleDreamRoutes(
   if (createRoute && req.method === 'POST') {
     const grave = await services.getGrave(createRoute[1])
     if (!grave) return error('Soul not found.', 404)
-    try { return json(await services.createDream(grave)) }
-    catch { return error('Dream generation failed.', 500) }
+    return json(await services.createDream(grave))
   }
   const listRoute = path.match(/^\/api\/summon\/([^/]+)\/dreams$/)
   if (listRoute && req.method === 'GET') return json(await services.listDreams(listRoute[1]))

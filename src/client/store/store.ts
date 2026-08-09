@@ -13,6 +13,8 @@ interface AppState {
   setGraves: (graves: Grave[]) => void;
   selectedGrave: Grave | null;
   selectGrave: (grave: Grave | null) => void;
+  agentLinkRequest: number;
+  linkAgent: (grave: Grave) => void;
 
   // Chat
   sessionId: string | null;
@@ -28,6 +30,11 @@ export const useStore = create<AppState>((set) => ({
   setGraves: (graves) => set({ graves }),
   selectedGrave: null,
   selectGrave: (grave) => set({ selectedGrave: grave }),
+  agentLinkRequest: 0,
+  linkAgent: (grave) => set((state) => ({
+    selectedGrave: grave,
+    agentLinkRequest: state.agentLinkRequest + 1,
+  })),
 
   sessionId: null,
   setSessionId: (id) => set({ sessionId: id }),

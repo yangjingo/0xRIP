@@ -1,11 +1,12 @@
 /** HTTP composition root. Product work lives in route groups and services. */
 
-import { createGhostAgent } from './agent/loop';
+import { createRoleAgent } from './agent/loop';
 import { error, json, preflight } from './http/responses';
 import { defaultGraveRouteServices, handleGraveRoutes, type GraveRouteServices } from './http/routes/graves';
 import { defaultMediaRouteServices, handleMediaRoutes, type MediaRouteServices } from './http/routes/media';
 import { defaultDreamRouteServices, handleDreamRoutes, type DreamRouteServices } from './http/routes/dreams';
 import { defaultSummonRouteServices, handleSummonRoutes, type ChatAgent, type SummonRouteServices } from './http/routes/summon';
+import { FeatureUnavailableError } from './services/media';
 
 // ── Router ──────────────────────────────────────────────────
 
@@ -19,7 +20,7 @@ export interface AppDependencies {
 
 /** Build the HTTP application. Dependencies are injectable for contract tests. */
 export function createApp(dependencies: AppDependencies = {}) {
-  const agent = dependencies.agent ?? createGhostAgent();
+  const agent = dependencies.agent ?? createRoleAgent();
   const graveServices = { ...defaultGraveRouteServices, ...dependencies.graves };
   const summonServices = { ...defaultSummonRouteServices, ...dependencies.summon };
   const mediaServices = { ...defaultMediaRouteServices, ...dependencies.media };
@@ -46,6 +47,7 @@ export function createApp(dependencies: AppDependencies = {}) {
 
       return error('Not found', 404);
     } catch (err) {
+      if (err instanceof FeatureUnavailableError) return error(err.message, err.status);
       console.error('Unhandled error:', err);
       return error('Internal server error', 500);
     }

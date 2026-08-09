@@ -13,7 +13,7 @@ export function findSuggestions(value: string, graves: Grave[]): TerminalSuggest
   if (!prefix.includes(' ')) return COMMANDS.filter(({ cmd }) => cmd.startsWith(prefix))
 
   const [command] = prefix.split(' ')
-  if (!['/summon', '/dream', '/dreams'].includes(command)) return []
+  if (!['/dream', '/dreams'].includes(command)) return []
   const idPart = value.slice(`${command} `.length).toLowerCase()
   return graves
     .filter((grave) => !idPart

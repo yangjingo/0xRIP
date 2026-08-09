@@ -5,25 +5,21 @@ async function source(path: string) {
 }
 
 describe('persistent backend deployment', () => {
-  test('pins Bun, installs mmx-cli, and starts through the authenticated launcher', async () => {
+  test('starts the Bun API directly without a CLI authentication launcher', async () => {
     const packageJson = JSON.parse(await source('package.json'))
-    expect(packageJson.scripts.start).toBe('bun run scripts/start.ts')
-    expect(packageJson.dependencies['mmx-cli']).toBe('1.0.19')
-
-    const launcher = await source('scripts/start.ts')
-    expect(launcher).toContain("Bun.spawn(['mmx', 'auth', 'login', '--api-key', apiKey]")
-    expect(launcher).toContain("await import('../src/server/index')")
-    expect(launcher).not.toContain('console.log(apiKey)')
+    expect(packageJson.scripts.start).toBe('bun run src/server/index.ts')
+    expect(await Bun.file(new URL('../../scripts/start.ts', import.meta.url)).exists()).toBe(false)
   })
 
-  test('attaches SQLite and mmx state to the same Render persistent disk', async () => {
+  test('attaches SQLite state to the Render persistent disk', async () => {
     const blueprint = await source('render.yaml')
     expect(blueprint).toContain('plan: starter')
     expect(blueprint).toContain('mountPath: /var/data')
     expect(blueprint).toContain('value: /var/data/0xrip.db')
-    expect(blueprint).toContain('value: /var/data/mmx')
-    expect(blueprint).toMatch(/key: MINIMAX_CN_API_KEY\s+sync: false/)
-    expect(blueprint).not.toMatch(/MINIMAX_CN_API_KEY:\s+\S+/)
+    expect(blueprint).toContain('key: PI_PROVIDER')
+    expect(blueprint).toContain('key: PI_MODEL')
+    expect(blueprint).toMatch(/key: PI_API_KEY\s+sync: false/)
+    expect(blueprint).not.toMatch(/PI_API_KEY:\s+\S+/)
   })
 
   test('binds publicly and exposes the configured health route', async () => {

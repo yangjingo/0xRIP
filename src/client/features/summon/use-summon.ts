@@ -1,4 +1,4 @@
-import { useCallback, useEffect } from 'react'
+import { useCallback, useEffect, useRef } from 'react'
 import type { Grave } from '../../../shared/contracts'
 import { summonApi } from '../../api/client'
 import { playEnter, speak, startAmbient, stopAmbient } from '../../hooks/sound'
@@ -21,6 +21,7 @@ export function useSummonRitual(options: SummonRitualOptions) {
     mode, selectedGrave, sessionId, setSessionId,
     append, replaceLast, setBusy, setSpeaking,
   } = options
+  const activeRequest = useRef<AbortController | null>(null)
 
   useEffect(() => {
     if (mode === 'chat') startAmbient()
@@ -28,7 +29,10 @@ export function useSummonRitual(options: SummonRitualOptions) {
     return () => stopAmbient()
   }, [mode])
 
-  return useCallback(async (grave: Grave, message: string) => {
+  const send = useCallback(async (grave: Grave, message: string) => {
+    const controller = new AbortController()
+    activeRequest.current?.abort()
+    activeRequest.current = controller
     setBusy(true)
     playEnter()
     append(
@@ -46,12 +50,19 @@ export function useSummonRitual(options: SummonRitualOptions) {
       await summonApi.streamChat(grave.id, { message, session_id: activeSession }, (delta) => {
         reply += delta
         replaceLast({ text: reply, type: 'ghost' })
-      })
+      }, controller.signal)
       if (reply) speak(reply, grave.voiceId, setSpeaking)
     } catch {
-      replaceLast({ text: 'SIGNAL LOST.', type: 'error' })
+      replaceLast(controller.signal.aborted
+        ? { text: '^C  request interrupted', type: 'system' }
+        : { text: 'SIGNAL LOST.', type: 'error' })
     } finally {
+      if (activeRequest.current === controller) activeRequest.current = null
       setBusy(false)
     }
   }, [append, replaceLast, selectedGrave?.id, sessionId, setBusy, setSessionId, setSpeaking])
+
+  const cancel = useCallback(() => activeRequest.current?.abort(), [])
+
+  return { send, cancel }
 }

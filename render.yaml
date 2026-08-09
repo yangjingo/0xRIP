@@ -18,9 +18,11 @@ services:
         value: /var/data
       - key: RIP_DB_PATH
         value: /var/data/0xrip.db
-      - key: MMX_CONFIG_DIR
-        value: /var/data/mmx
-      - key: MINIMAX_CN_API_KEY
+      - key: PI_PROVIDER
+        value: minimax-cn
+      - key: PI_MODEL
+        value: MiniMax-M2.7
+      - key: PI_API_KEY
         sync: false
     disk:
       name: 0xrip-data

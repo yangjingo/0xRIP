@@ -28,7 +28,6 @@ function startApi() {
       PORT: String(port),
       RIP_DATA_DIR: dataDir,
       RIP_DB_PATH: join(dataDir, '0xrip.db'),
-      MMX_CONFIG_DIR: join(dataDir, 'mmx'),
     },
     stdout: 'pipe',
     stderr: 'pipe',

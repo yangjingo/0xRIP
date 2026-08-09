@@ -4,7 +4,6 @@ import { graves, memories } from '../db/schema'
 import { RIP_DIR } from '../runtime/paths'
 import { generateHexId } from '../runtime/ids'
 import { getGrave } from './grave'
-import { runMmxJson } from './mmx'
 import { mkdir } from 'node:fs/promises'
 import { extname, join } from 'node:path'
 
@@ -30,13 +29,7 @@ export async function addGravePhoto(graveId: string, photo: File) {
   await mkdir(directory, { recursive: true })
   await Bun.write(filePath, photo)
 
-  let description = ''
-  try {
-    const result = await runMmxJson<{ description?: string; caption?: string; text?: string }>(
-      ['vision', 'describe', '--image', filePath, '--output', 'json'], { timeout: 30_000 },
-    )
-    description = result.description ?? result.caption ?? result.text ?? ''
-  } catch { /* Photos remain valid when vision is unavailable. */ }
+  const description = ''
 
   const memoryId = generateHexId()
   await db.insert(memories).values({

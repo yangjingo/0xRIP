@@ -13,7 +13,7 @@ describe('module boundaries', () => {
   test('the process entry contains composition only', async () => {
     const entry = await source('src/server/index.ts')
     expect(entry).not.toContain('/api/')
-    expect(entry).not.toContain('runMmx')
+    expect(entry).not.toContain('Bun.spawn')
     expect(entry).not.toContain('db.select')
   })
 
@@ -28,7 +28,6 @@ describe('module boundaries', () => {
     for (const path of files) {
       const text = await source(path)
       expect(text).not.toMatch(/from ['"].*\/db\//)
-      expect(text).not.toMatch(/from ['"].*services\/mmx/)
       expect(text).not.toContain('Bun.spawn')
     }
   })
@@ -59,16 +58,27 @@ describe('module boundaries', () => {
   test('the visible client is a single WebGL canvas without DOM overlays', async () => {
     const app = await source('src/client/app.tsx')
     const scene = await source('src/client/components/canvas/scene.tsx')
+    const agent = await source('src/client/components/canvas/agent-npc.tsx')
     const terminal = await source('src/client/features/terminal/webgl-terminal.tsx')
     const texture = await source('src/client/features/terminal/terminal-texture.ts')
 
     expect(app.match(/<Canvas\b/g)).toHaveLength(1)
+    expect(app).toContain('orthographic')
     for (const text of [app, scene, terminal]) {
       expect(text).not.toMatch(/<(?:div|main|header|aside|nav|button|input|textarea|section)\b/)
       expect(text).not.toContain('<Html')
     }
     expect(terminal).toContain('THREE.CanvasTexture')
     expect(texture).toContain('CanvasRenderingContext2D')
+    expect(scene).toContain('<ImpossibleMonument')
+    expect(scene).toContain('<AgentNpc')
+    expect(scene).toContain('enabled={false}')
+    expect(agent).toContain('useFrame')
+    expect(agent).toContain('linkAgent(grave)')
+    expect(texture).toContain('const terminalVisible = state.panelOpen')
+    expect(texture).toContain('const terminalX = margin')
+    expect(terminal).toContain('createTextureCanvas(size.width, size.height)')
+    expect(terminal).toContain('raycast={() => null}')
   })
 
   test('superseded mixed-responsibility modules stay removed', async () => {
@@ -77,10 +87,32 @@ describe('module boundaries', () => {
       'src/shared/contracts.ts',
       'src/server/types.ts',
       'src/server/services/memory.ts',
+      'scripts/start.ts',
       'src/client/components/ui/terminal.tsx',
       'src/client/hooks/suggestions.ts',
+      'src/server/services/skills.ts',
     ]) {
       expect(await Bun.file(join(root, path)).exists()).toBe(false)
+    }
+  })
+
+  test('bundled agent roles live under src/role and initialize through Pi context', async () => {
+    const paths = await readdir(join(root, 'src/role'), { recursive: true })
+    expect(paths.filter((path) => path.endsWith('SKILL.md'))).toHaveLength(12)
+    const context = await source('src/server/agent/context.ts')
+    const app = await source('src/server/app.ts')
+    expect(context).toContain('getRoleSkillBody')
+    expect(context).toContain('buildRolePrompt')
+    expect(app).toContain('createRoleAgent')
+    expect(await Bun.file(join(root, 'skills')).exists()).toBe(false)
+  })
+
+  test('the agent runtime has no CLI-backed tools', async () => {
+    const files = await readdir(join(root, 'src/server/agent/tools'))
+    expect(files.sort()).toEqual(['index.ts', 'memory.ts', 'types.ts'])
+    for (const file of files) {
+      const text = await Bun.file(join(root, 'src/server/agent/tools', file)).text()
+      expect(text).not.toContain('Bun.spawn')
     }
   })
 })

@@ -1,10 +1,11 @@
 {
   "name": "0xrip",
+  "version": "0.4.0",
   "private": true,
   "type": "module",
   "scripts": {
     "dev": "bun run --watch src/server/index.ts",
-    "start": "bun run scripts/start.ts",
+    "start": "bun run src/server/index.ts",
     "web": "bunx vite",
     "build": "vite build",
     "typecheck": "tsc -p tsconfig.json && tsc -p tsconfig.server.json && tsc -p tsconfig.tests.json",
@@ -20,7 +21,6 @@
     "@react-three/fiber": "^9.5.0",
     "@react-three/postprocessing": "^3.0.4",
     "drizzle-orm": "^0.44.0",
-    "mmx-cli": "1.0.19",
     "react": "^19.2.4",
     "react-dom": "^19.2.4",
     "three": "^0.183.2",

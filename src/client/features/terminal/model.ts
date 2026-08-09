@@ -7,7 +7,7 @@ export type TerminalLineType = 'output' | 'input' | 'ghost' | 'error' | 'system'
 export interface TerminalLine { text: string; type: TerminalLineType }
 
 export const INITIAL_LINES: TerminalLine[] = [
-  { text: '0xRIP — type / for commands.', type: 'system' },
+  { text: 'Click an Agent to open a channel. Type / for system commands.', type: 'system' },
 ]
 
 export const LINE_PREFIX: Record<TerminalLineType, string> = {
@@ -64,7 +64,6 @@ export interface RitualTransition {
 export function commandTransition(command: CommandName): RitualTransition {
   switch (command) {
     case '/bury': return { mode: 'bury', stage: 'bury' }
-    case '/summon': return { stage: 'summon' }
     case '/dream':
     case '/dreams': return { stage: 'dream' }
     case '/quit': return { mode: 'cmd', stage: 'leave', stopRequiem: true }
@@ -89,16 +88,18 @@ export function graveListLines(graves: Grave[]): TerminalLine[] {
 
 export function terminalChrome(mode: TerminalMode, grave: Grave | null, buryStep: number, totalSteps: number) {
   return {
-    prompt: mode === 'chat' ? (grave ? `${grave.id}>` : 'chat>') : mode === 'bury' ? 'bury>' : '>',
+    prompt: mode === 'chat'
+      ? (grave ? `visitor@${grave.id.toLowerCase()}:~$` : 'visitor@agent:~$')
+      : mode === 'bury' ? 'system@burial:~$' : 'system@0xrip:~$',
     header: mode === 'chat' && grave
-      ? `CHANNEL: ${grave.name}`
+      ? `0xRIP://AGENT/${grave.name.toUpperCase()}`
       : mode === 'bury'
-        ? `BURIAL RITUAL — step ${buryStep + 1}/${totalSteps}`
-        : '0xRIP TERMINAL',
+        ? `0xRIP://BURIAL/STEP-${buryStep + 1}-OF-${totalSteps}`
+        : '0xRIP://SYSTEM/CONSOLE',
     hint: mode === 'chat'
-      ? 'Type your message. /quit to close'
+      ? '[ TTY:CANON | LINK:LIVE ]  ^C interrupt  ^D logout'
       : mode === 'bury'
-        ? `${totalSteps - buryStep} steps remaining`
-        : '/ for commands · ↑↓ to navigate · ↵ to select',
+        ? `[ TTY:CANON | WRITE ]  ${totalSteps - buryStep} steps remain`
+        : '[ TTY:CANON | LOCAL ]  ^R history  ^L clear',
   }
 }

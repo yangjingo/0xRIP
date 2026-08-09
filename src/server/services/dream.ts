@@ -2,9 +2,16 @@ import { desc } from 'drizzle-orm'
 import { db, eq } from '../db/client'
 import { dreams, memories, type graves } from '../db/schema'
 import { generateHexId } from '../runtime/ids'
-import { runMmxJson } from './mmx'
+import { FeatureUnavailableError } from './media'
 
 type GraveRow = typeof graves.$inferSelect
+
+interface DreamSubmission {
+  dream_id: string
+  task_id: string
+  status: string
+  prompt: string
+}
 
 function dreamView(dream: typeof dreams.$inferSelect) {
   return {
@@ -16,7 +23,7 @@ function dreamView(dream: typeof dreams.$inferSelect) {
   }
 }
 
-export async function createDream(grave: GraveRow) {
+export async function createDream(grave: GraveRow): Promise<DreamSubmission> {
   const rows = await db.select().from(memories).where(eq(memories.grave_id, grave.id))
     .orderBy(desc(memories.created_at)).limit(20).all()
   const fragments = rows.flatMap((memory) => {
@@ -38,17 +45,13 @@ export async function createDream(grave: GraveRow) {
     'Mood: melancholy longing, quiet peace, digital soul dissolving into static then reforming',
   ].join('\n')
 
-  const result = await runMmxJson<{ task_id?: string; taskId?: string }>(
-    ['video', 'generate', '--prompt', prompt, '--async'], { timeout: 60_000 },
-  )
-  const taskId = result.task_id ?? result.taskId ?? ''
   const dreamId = generateHexId()
   await db.insert(dreams).values({
-    id: dreamId, grave_id: grave.id, prompt, video_task_id: taskId || null,
-    status: taskId ? 'generating' : 'failed',
+    id: dreamId, grave_id: grave.id, prompt, video_task_id: null,
+    status: 'failed',
     memory_sources: JSON.stringify(rows.slice(0, 5).map(({ id }) => id)),
   })
-  return { dream_id: dreamId, task_id: taskId, status: 'generating', prompt }
+  throw new FeatureUnavailableError('Dream video generation')
 }
 
 export async function listDreams(graveId: string) {
@@ -62,22 +65,9 @@ export async function getDream(graveId: string, dreamId: string) {
   const dream = row[0]
   if (!dream || dream.grave_id !== graveId) return null
 
-  if (dream.status === 'generating' && dream.video_task_id) {
-    try {
-      const task = await runMmxJson<{ status?: string; video_url?: string; url?: string }>(
-        ['video', 'task', 'get', '--task-id', dream.video_task_id, '--output', 'json'], { timeout: 15_000 },
-      )
-      const status = task.status ?? 'processing'
-      if (status === 'completed' || status === 'succeeded') {
-        const url = task.video_url ?? task.url ?? ''
-        await db.update(dreams).set({ status: 'completed', video_url: url }).where(eq(dreams.id, dreamId))
-        return { ...dreamView(dream), videoUrl: url, status: 'completed' }
-      }
-      if (status === 'failed') {
-        await db.update(dreams).set({ status: 'failed' }).where(eq(dreams.id, dreamId))
-        return { ...dreamView(dream), status: 'failed' }
-      }
-    } catch { /* Polling failure leaves the dream pending. */ }
+  if (dream.status === 'generating') {
+    await db.update(dreams).set({ status: 'failed' }).where(eq(dreams.id, dreamId))
+    return { ...dreamView(dream), status: 'failed' }
   }
   return dreamView(dream)
 }

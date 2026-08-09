@@ -10,3 +10,4 @@ export {
 } from './files'
 
 export { enforceMemoryLimit, saveLongTermMemories } from './store'
+export { evolveMemory, listEvolvingMemories, type MemoryRevision } from './evolution'

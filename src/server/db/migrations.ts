@@ -16,6 +16,14 @@ const TABLES = [
     session_id TEXT REFERENCES sessions(id), content TEXT NOT NULL,
     source_type TEXT NOT NULL, created_at INTEGER NOT NULL DEFAULT (unixepoch())
   )`,
+  `CREATE TABLE IF NOT EXISTS agent_memories (
+    id TEXT PRIMARY KEY, grave_id TEXT NOT NULL REFERENCES graves(id),
+    memory_key TEXT NOT NULL, content TEXT NOT NULL,
+    confidence REAL NOT NULL DEFAULT 0.5, version INTEGER NOT NULL DEFAULT 1,
+    created_at INTEGER NOT NULL DEFAULT (unixepoch()),
+    updated_at INTEGER NOT NULL DEFAULT (unixepoch()),
+    UNIQUE(grave_id, memory_key)
+  )`,
   `CREATE TABLE IF NOT EXISTS dreams (
     id TEXT PRIMARY KEY, grave_id TEXT NOT NULL REFERENCES graves(id), prompt TEXT NOT NULL,
     video_task_id TEXT, video_url TEXT, status TEXT NOT NULL DEFAULT 'generating',

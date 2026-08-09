@@ -12,24 +12,85 @@ export interface TerminalTextureState {
   hint: string
   prompt: string
   selectedGraveId?: string
+  selectedGraveName?: string
+  selectedEpitaph?: string
+  agentCount: number
   signal: 'STABLE' | 'SEVERED'
   ritualStage: RitualStage
   suggestions: TerminalSuggestion[]
   selectedSuggestion: number
   suggestionsVisible: boolean
+  panelOpen: boolean
+  cursor: number
+  historyDepth: number
+  keyStrike: number
+  keyImpact: number
 }
 
 const PALETTE = {
-  white: '#f4f4f0',
-  bright: '#d7d7d2',
-  mid: '#81817c',
-  dim: '#484844',
-  faint: '#272724',
-  black: '#030303',
+  ivory: '#eee8dc',
+  paper: '#c9c1b3',
+  muted: '#85847e',
+  dim: '#505351',
+  faint: '#292c2c',
+  ink: '#111314',
+  void: '#08090a',
+  signal: '#a84d3f',
+  signalLight: '#d98268',
 }
 
-function font(size: number, weight = 400) {
+const MIN_LANDSCAPE_WIDTH = 1280
+const MIN_PORTRAIT_WIDTH = 720
+const MIN_TEXTURE_DENSITY = 1.5
+const MAX_TEXTURE_DENSITY = 2
+const MAX_TEXTURE_SIZE = 4096
+
+export interface TerminalTextureMetrics {
+  logicalWidth: number
+  logicalHeight: number
+  pixelRatio: number
+  backingWidth: number
+  backingHeight: number
+}
+
+export function terminalTextureMetrics(
+  viewportWidth: number,
+  viewportHeight: number,
+  devicePixelRatio = 1,
+): TerminalTextureMetrics {
+  const safeWidth = Math.max(1, viewportWidth)
+  const safeHeight = Math.max(1, viewportHeight)
+  const aspect = safeWidth / safeHeight
+  const logicalWidth = Math.round(Math.max(
+    aspect < 1 ? MIN_PORTRAIT_WIDTH : MIN_LANDSCAPE_WIDTH,
+    safeWidth,
+  ))
+  const logicalHeight = Math.round(logicalWidth / aspect)
+  const targetDensity = Math.min(
+    MAX_TEXTURE_DENSITY,
+    Math.max(MIN_TEXTURE_DENSITY, devicePixelRatio),
+  )
+  const pixelRatio = Math.min(
+    targetDensity,
+    MAX_TEXTURE_SIZE / logicalWidth,
+    MAX_TEXTURE_SIZE / logicalHeight,
+  )
+
+  return {
+    logicalWidth,
+    logicalHeight,
+    pixelRatio,
+    backingWidth: Math.round(logicalWidth * pixelRatio),
+    backingHeight: Math.round(logicalHeight * pixelRatio),
+  }
+}
+
+function monoFont(size: number, weight = 400) {
   return `${weight} ${size}px "Cascadia Code", "JetBrains Mono", Consolas, monospace`
+}
+
+function displayFont(size: number, weight = 600) {
+  return `${weight} ${size}px "Palatino Linotype", Palatino, Georgia, serif`
 }
 
 function drawText(
@@ -40,9 +101,10 @@ function drawText(
   color: string,
   size: number,
   weight = 400,
+  family: 'mono' | 'display' = 'mono',
 ) {
   context.fillStyle = color
-  context.font = font(size, weight)
+  context.font = family === 'display' ? displayFont(size, weight) : monoFont(size, weight)
   context.fillText(text, x, y)
 }
 
@@ -80,19 +142,28 @@ function drawCorner(
 }
 
 function lineColor(type: TerminalLine['type']) {
-  if (type === 'ghost') return PALETTE.white
-  if (type === 'input') return PALETTE.bright
-  if (type === 'error') return PALETTE.white
-  if (type === 'system') return PALETTE.mid
-  return PALETTE.bright
+  if (type === 'ghost') return PALETTE.ivory
+  if (type === 'input') return PALETTE.paper
+  if (type === 'error') return PALETTE.signalLight
+  if (type === 'system') return PALETTE.muted
+  return PALETTE.paper
 }
 
 function linePrefix(type: TerminalLine['type']) {
-  if (type === 'ghost') return '◇'
-  if (type === 'input') return '▸'
-  if (type === 'error') return '×'
-  if (type === 'system') return '·'
+  if (type === 'ghost') return 'AI>'
+  if (type === 'input') return 'YOU>'
+  if (type === 'error') return 'ERR'
+  if (type === 'system') return '::'
   return ' '
+}
+
+function agentState(state: TerminalTextureState) {
+  if (state.busy) return 'THINKING'
+  if (state.speaking) return 'TRANSMITTING'
+  if (state.ritualStage === 'summon') return 'CHANNEL OPEN'
+  if (state.ritualStage === 'dream') return 'DREAMING'
+  if (state.selectedGraveId) return 'LINK READY'
+  return 'PATROLLING'
 }
 
 export function renderTerminalTexture(
@@ -102,68 +173,105 @@ export function renderTerminalTexture(
 ) {
   const context = canvas.getContext('2d')
   if (!context) return
-  const { width, height } = canvas
-  const portrait = height > width
-  const margin = Math.round(width * (portrait ? 0.055 : 0.042))
+  const pixelRatio = Number(canvas.dataset.pixelRatio) || 1
+  const width = Number(canvas.dataset.logicalWidth) || canvas.width / pixelRatio
+  const height = Number(canvas.dataset.logicalHeight) || canvas.height / pixelRatio
+  context.setTransform(pixelRatio, 0, 0, pixelRatio, 0, 0)
+  context.imageSmoothingEnabled = true
+  context.imageSmoothingQuality = 'high'
+  const portrait = height > width * 1.15
   const unit = Math.max(1, width / (portrait ? 720 : 1280))
-  const bodySize = Math.round(15 * unit)
-  const smallSize = Math.round(10 * unit)
-  const lineHeight = Math.round(24 * unit)
+  const margin = Math.round(width * (portrait ? 0.05 : 0.035))
+  const bodySize = Math.round((portrait ? 22 : 14) * unit)
+  const smallSize = Math.round((portrait ? 14 : 10) * unit)
+  const lineHeight = Math.round((portrait ? 32 : 23) * unit)
 
   context.clearRect(0, 0, width, height)
 
-  // Glass, scan, and vignette are drawn into the texture, so the visible UI
-  // remains one WebGL surface rather than DOM overlays.
+  // A quiet edge vignette frames the world without turning it into a backdrop.
   const vignette = context.createRadialGradient(
-    width / 2, height * 0.46, width * 0.04,
-    width / 2, height * 0.46, Math.max(width, height) * 0.72,
+    width * 0.38, height * 0.42, width * 0.08,
+    width * 0.45, height * 0.46, Math.max(width, height) * 0.74,
   )
-  vignette.addColorStop(0, 'rgba(0,0,0,0)')
-  vignette.addColorStop(1, 'rgba(0,0,0,0.56)')
+  vignette.addColorStop(0, 'rgba(8,9,10,0)')
+  vignette.addColorStop(0.72, 'rgba(8,9,10,0.05)')
+  vignette.addColorStop(1, 'rgba(8,9,10,0.58)')
   context.fillStyle = vignette
   context.fillRect(0, 0, width, height)
-  context.fillStyle = 'rgba(255,255,255,0.018)'
-  for (let y = 0; y < height; y += Math.max(4, Math.round(5 * unit))) {
-    context.fillRect(0, y, width, Math.max(1, Math.round(unit)))
-  }
 
-  context.strokeStyle = PALETTE.dim
+  context.strokeStyle = 'rgba(201,193,179,0.34)'
   context.lineWidth = Math.max(1, unit)
-  const cornerLength = Math.round(28 * unit)
+  const cornerLength = Math.round(24 * unit)
   drawCorner(context, margin / 2, margin / 2, 1, 1, cornerLength)
   drawCorner(context, width - margin / 2, margin / 2, -1, 1, cornerLength)
   drawCorner(context, margin / 2, height - margin / 2, 1, -1, cornerLength)
   drawCorner(context, width - margin / 2, height - margin / 2, -1, -1, cornerLength)
 
-  context.save()
-  context.translate(margin + 13 * unit, margin + 13 * unit)
-  context.rotate(Math.PI / 4)
-  context.strokeStyle = PALETTE.dim
-  context.strokeRect(-11 * unit, -11 * unit, 22 * unit, 22 * unit)
-  context.restore()
-  drawText(context, '0xRIP', margin + 44 * unit, margin + 12 * unit, PALETTE.white, Math.round(25 * unit), 700)
-  drawText(context, 'DIGITAL GRAVEYARD / WEBGL SIGNAL', margin + 44 * unit, margin + 31 * unit, PALETTE.mid, smallSize)
+  // Memorial identity: editorial type paired with the utilitarian console.
+  drawText(context, '0xRIP', margin, margin + 27 * unit, PALETTE.ivory, Math.round((portrait ? 30 : 31) * unit), 600, 'display')
+  drawText(context, 'THE IMPOSSIBLE MEMORIAL', margin, margin + 48 * unit, PALETTE.muted, smallSize, 600)
+  context.fillStyle = PALETTE.signal
+  context.fillRect(margin, margin + 58 * unit, Math.round(46 * unit), Math.max(2, Math.round(2 * unit)))
 
   context.textAlign = 'right'
-  drawText(context, `SIGNAL / ${state.signal}`, width - margin, margin + 10 * unit, state.signal === 'STABLE' ? PALETTE.mid : PALETTE.white, smallSize)
-  drawText(context, state.selectedGraveId ?? 'NO SOUL SELECTED', width - margin, margin + 29 * unit, PALETTE.bright, smallSize)
+  drawText(context, `SIGNAL ${state.signal}`, width - margin, margin + 20 * unit,
+    state.signal === 'STABLE' ? PALETTE.paper : PALETTE.signalLight, smallSize, 600)
+  drawText(context, `AGENTS ${String(state.agentCount).padStart(2, '0')} // ${agentState(state)}`,
+    width - margin, margin + 42 * unit, PALETTE.muted, smallSize)
   context.textAlign = 'left'
 
-  const terminalX = margin
-  const terminalY = Math.round(height * (portrait ? 0.115 : 0.16))
-  const terminalWidth = width - margin * 2
-  const terminalHeight = Math.round(height * (portrait ? 0.76 : 0.67))
-  const headerHeight = Math.round(48 * unit)
-  const inputHeight = Math.round(54 * unit)
-  const innerX = terminalX + Math.round(22 * unit)
-  const innerWidth = terminalWidth - Math.round(44 * unit)
+  // The agent readout anchors the NPC game loop while leaving the architecture exposed.
+  const readoutY = margin + Math.round((portrait ? 70 : 72) * unit)
+  const readoutWidth = portrait ? width - margin * 2 : Math.round(360 * unit)
+  context.fillStyle = 'rgba(8,9,10,0.62)'
+  context.fillRect(margin, readoutY, readoutWidth, Math.round((portrait ? 92 : 104) * unit))
+  context.fillStyle = PALETTE.signal
+  context.fillRect(margin, readoutY, Math.max(2, Math.round(3 * unit)), Math.round((portrait ? 92 : 104) * unit))
+  drawText(context, state.selectedGraveName ? 'ACTIVE AGENT // CHANNEL AVAILABLE' : 'AGENT NPC NETWORK',
+    margin + 16 * unit, readoutY + 24 * unit, PALETTE.muted, smallSize, 600)
+  drawText(context, state.selectedGraveName ?? `${state.agentCount} memory souls roam the monument`,
+    margin + 16 * unit, readoutY + 51 * unit, PALETTE.ivory, bodySize, 600)
+  drawText(context,
+    state.selectedEpitaph ? `“${state.selectedEpitaph}”` : 'CLICK AN AGENT TO TALK  //  TYPE / FOR TTY CONSOLE',
+    margin + 16 * unit, readoutY + 77 * unit, PALETTE.muted, smallSize)
 
-  context.fillStyle = 'rgba(2,2,2,0.9)'
+  const terminalVisible = state.panelOpen
+  if (terminalVisible) {
+  context.save()
+  const strikeDirection = state.keyStrike % 2 === 0 ? 1 : -1
+  context.translate(
+    strikeDirection * state.keyImpact * Math.max(0.5, unit * 0.7),
+    state.keyImpact * Math.max(0.8, unit * 1.25),
+  )
+  const terminalX = margin
+  const terminalWidth = width - margin * 2
+  const channelOpen = state.mode === 'chat' || state.mode === 'bury'
+  const terminalHeight = portrait
+    ? Math.round(height * (channelOpen ? 0.39 : 0.23))
+    : Math.round((channelOpen ? 270 : 170) * unit)
+  const footerReserve = Math.round((portrait ? 42 : 45) * unit)
+  const terminalY = height - margin - footerReserve - terminalHeight
+  const headerHeight = Math.round((portrait ? 58 : 45) * unit)
+  const inputHeight = Math.round((portrait ? 70 : 54) * unit)
+  const innerX = terminalX + Math.round((portrait ? 20 : 19) * unit)
+  const innerWidth = terminalWidth - Math.round((portrait ? 40 : 38) * unit)
+
+  context.fillStyle = 'rgba(3,5,4,0.965)'
   context.fillRect(terminalX, terminalY, terminalWidth, terminalHeight)
-  context.strokeStyle = state.mode === 'cmd' ? PALETTE.dim : PALETTE.mid
-  context.lineWidth = Math.max(1, Math.round(unit))
+  context.strokeStyle = 'rgba(201,193,179,0.72)'
   context.strokeRect(terminalX, terminalY, terminalWidth, terminalHeight)
-  context.fillStyle = 'rgba(255,255,255,0.022)'
+  context.strokeStyle = 'rgba(168,77,63,0.42)'
+  context.strokeRect(terminalX + 4 * unit, terminalY + 4 * unit,
+    terminalWidth - 8 * unit, terminalHeight - 8 * unit)
+  context.fillStyle = PALETTE.signal
+  context.fillRect(terminalX, terminalY, terminalWidth, Math.max(2, Math.round(3 * unit)))
+  if (state.keyImpact > 0) {
+    context.fillStyle = `rgba(217,130,104,${(state.keyImpact * 0.24).toFixed(3)})`
+    context.fillRect(terminalX + 5 * unit, terminalY + 5 * unit,
+      terminalWidth - 10 * unit, Math.max(1, Math.round(2 * unit)))
+  }
+
+  context.fillStyle = 'rgba(201,193,179,0.075)'
   context.fillRect(terminalX, terminalY, terminalWidth, headerHeight)
   context.beginPath()
   context.moveTo(terminalX, terminalY + headerHeight)
@@ -171,93 +279,150 @@ export function renderTerminalTexture(
   context.strokeStyle = PALETTE.faint
   context.stroke()
 
-  drawText(context, state.header, innerX, terminalY + 29 * unit, PALETTE.mid, smallSize, 700)
-  context.textAlign = 'right'
-  drawText(context, state.hint, terminalX + terminalWidth - 22 * unit, terminalY + 29 * unit, PALETTE.dim, smallSize)
-  context.textAlign = 'left'
+  context.fillStyle = PALETTE.signalLight
+  context.fillRect(innerX, terminalY + (portrait ? 27 : 20) * unit,
+    Math.max(4, Math.round(5 * unit)), Math.max(4, Math.round(5 * unit)))
+  drawText(context, state.header, innerX + 15 * unit,
+    terminalY + (portrait ? 37 : 28) * unit, PALETTE.paper, smallSize, 700)
+  if (!portrait) {
+    context.textAlign = 'right'
+    drawText(context, state.hint, terminalX + terminalWidth - 18 * unit, terminalY + 28 * unit, PALETTE.dim, smallSize)
+    context.textAlign = 'left'
+  }
 
   let suggestionHeight = 0
-  const visibleSuggestions = state.suggestionsVisible ? state.suggestions.slice(0, portrait ? 4 : 6) : []
+  const visibleSuggestions = state.suggestionsVisible ? state.suggestions.slice(0, portrait ? 4 : 5) : []
   if (visibleSuggestions.length) suggestionHeight = (visibleSuggestions.length + 1) * lineHeight
-  const outputTop = terminalY + headerHeight + Math.round(18 * unit)
-  const outputBottom = terminalY + terminalHeight - inputHeight - suggestionHeight - Math.round(12 * unit)
+  const outputTop = terminalY + headerHeight + Math.round(12 * unit)
+  const outputBottom = terminalY + terminalHeight - inputHeight - suggestionHeight - Math.round(8 * unit)
   const outputHeight = Math.max(lineHeight, outputBottom - outputTop)
 
-  context.font = font(bodySize)
+  // Low-contrast raster lines make the panel read as an active terminal surface.
+  context.fillStyle = 'rgba(238,232,220,0.018)'
+  for (let y = outputTop; y < outputBottom; y += Math.max(3, Math.round(4 * unit))) {
+    context.fillRect(terminalX + 5 * unit, y, terminalWidth - 10 * unit, Math.max(1, unit * 0.55))
+  }
+
+  context.font = monoFont(bodySize)
   const wrapped = state.lines.flatMap((line) => wrapText(
     context,
     line.text,
-    innerWidth - Math.round(28 * unit),
+    innerWidth - Math.round(24 * unit),
   ).map((text, index) => ({ ...line, text, prefix: index ? ' ' : linePrefix(line.type) })))
   const maxLines = Math.max(1, Math.floor(outputHeight / lineHeight))
   const end = Math.max(0, wrapped.length - state.scrollOffset)
   const start = Math.max(0, end - maxLines)
   wrapped.slice(start, end).forEach((line, index) => {
     const y = outputTop + (index + 1) * lineHeight
-    drawText(context, line.prefix, innerX, y, line.type === 'error' ? PALETTE.white : PALETTE.dim, bodySize)
-    drawText(context, line.text, innerX + 27 * unit, y, lineColor(line.type), bodySize, line.type === 'error' ? 700 : 400)
+    drawText(context, line.prefix, innerX, y, line.type === 'error' ? PALETTE.signalLight : PALETTE.dim, bodySize)
+    drawText(context, line.text, innerX + 43 * unit, y, lineColor(line.type), bodySize, line.type === 'error' ? 700 : 400)
   })
 
   if (state.scrollOffset) {
     context.textAlign = 'right'
-    drawText(context, `↑ ${state.scrollOffset} older lines`, terminalX + terminalWidth - 22 * unit, outputTop, PALETTE.dim, smallSize)
+    drawText(context, `↑ ${state.scrollOffset} EARLIER`, terminalX + terminalWidth - 18 * unit, outputTop, PALETTE.dim, smallSize)
     context.textAlign = 'left'
   }
 
   if (visibleSuggestions.length) {
     const suggestionsY = terminalY + terminalHeight - inputHeight - suggestionHeight
-    context.fillStyle = 'rgba(12,12,12,0.98)'
-    context.fillRect(terminalX + 12 * unit, suggestionsY, terminalWidth - 24 * unit, suggestionHeight)
+    context.fillStyle = 'rgba(17,19,20,0.98)'
+    context.fillRect(terminalX + 3 * unit, suggestionsY, terminalWidth - 3 * unit, suggestionHeight)
     visibleSuggestions.forEach((suggestion, index) => {
       const y = suggestionsY + index * lineHeight
       if (index === state.selectedSuggestion) {
-        context.fillStyle = PALETTE.faint
-        context.fillRect(terminalX + 12 * unit, y, terminalWidth - 24 * unit, lineHeight)
+        context.fillStyle = 'rgba(168,77,63,0.3)'
+        context.fillRect(terminalX + 3 * unit, y, terminalWidth - 3 * unit, lineHeight)
       }
-      drawText(context, suggestion.cmd, innerX, y + lineHeight * 0.72, index === state.selectedSuggestion ? PALETTE.white : PALETTE.bright, bodySize, 700)
-      drawText(context, suggestion.desc, innerX + Math.round(190 * unit), y + lineHeight * 0.72, PALETTE.mid, bodySize)
+      drawText(context, suggestion.cmd, innerX, y + lineHeight * 0.72,
+        index === state.selectedSuggestion ? PALETTE.ivory : PALETTE.paper, bodySize, 700)
+      if (!portrait) {
+        drawText(context, suggestion.desc, innerX + Math.round(150 * unit), y + lineHeight * 0.72, PALETTE.muted, bodySize)
+      }
     })
-    drawText(context, '↑↓ NAVIGATE   ↵ SELECT   TAB COMPLETE   ESC CLOSE', innerX, suggestionsY + suggestionHeight - lineHeight * 0.28, PALETTE.dim, smallSize)
+  drawText(context, '↑↓ MOVE   TAB COMPLETE   ^R HISTORY   ESC CLOSE', innerX,
+      suggestionsY + suggestionHeight - lineHeight * 0.28, PALETTE.dim, smallSize)
   }
 
   const inputY = terminalY + terminalHeight - inputHeight
+  context.fillStyle = 'rgba(168,77,63,0.065)'
+  context.fillRect(terminalX + 5 * unit, inputY, terminalWidth - 10 * unit, inputHeight - 5 * unit)
   context.beginPath()
   context.moveTo(terminalX, inputY)
   context.lineTo(terminalX + terminalWidth, inputY)
   context.strokeStyle = PALETTE.faint
   context.stroke()
-  drawText(context, state.prompt, innerX, inputY + 34 * unit, PALETTE.mid, bodySize, 700)
+  drawText(context, state.prompt, innerX, inputY + (portrait ? 45 : 35) * unit, PALETTE.signalLight, bodySize, 700)
   const promptWidth = context.measureText(state.prompt).width
-  drawText(context, state.input, innerX + promptWidth + 13 * unit, inputY + 34 * unit, PALETTE.white, bodySize)
-  if (Math.floor(elapsed * 2) % 2 === 0 && !state.busy) {
-    const inputWidth = context.measureText(state.input).width
-    context.fillStyle = PALETTE.white
-    context.fillRect(innerX + promptWidth + inputWidth + 15 * unit, inputY + 18 * unit, Math.max(2, 2 * unit), 21 * unit)
+  const inputX = innerX + promptWidth + 11 * unit
+  const inputWidth = Math.max(20 * unit, innerWidth - promptWidth - 18 * unit)
+  const safeCursor = Math.max(0, Math.min(state.input.length, state.cursor))
+  let visibleStart = 0
+  while (visibleStart < safeCursor
+    && context.measureText(state.input.slice(visibleStart, safeCursor)).width > inputWidth - 14 * unit) {
+    visibleStart += 1
   }
+  let visibleEnd = state.input.length
+  while (visibleEnd > safeCursor
+    && context.measureText(state.input.slice(visibleStart, visibleEnd)).width > inputWidth) {
+    visibleEnd -= 1
+  }
+  const visibleInput = state.input.slice(visibleStart, visibleEnd)
+  context.save()
+  context.beginPath()
+  context.rect(inputX, inputY + 8 * unit, inputWidth, inputHeight - 14 * unit)
+  context.clip()
+  drawText(context, visibleInput, inputX,
+    inputY + (portrait ? 45 : 35) * unit, PALETTE.ivory, bodySize)
+  if (Math.floor(elapsed * 2) % 2 === 0 && !state.busy) {
+    const cursorOffset = context.measureText(state.input.slice(visibleStart, safeCursor)).width
+    const cursorCharacter = state.input[safeCursor] ?? ' '
+    const cursorWidth = Math.max(7 * unit, context.measureText(cursorCharacter).width)
+    context.fillStyle = PALETTE.signalLight
+    context.fillRect(inputX + cursorOffset,
+      inputY + (portrait ? 22 : 18) * unit, cursorWidth, (portrait ? 28 : 20) * unit)
+    if (cursorCharacter !== ' ') {
+      drawText(context, cursorCharacter, inputX + cursorOffset,
+        inputY + (portrait ? 45 : 35) * unit, PALETTE.void, bodySize, 700)
+    }
+  }
+  context.restore()
   if (state.busy) {
     context.textAlign = 'right'
-    drawText(context, `${['◜', '◝', '◞', '◟'][Math.floor(elapsed * 8) % 4]} THINKING`, terminalX + terminalWidth - 22 * unit, inputY + 34 * unit, PALETTE.mid, smallSize)
+    drawText(context, `${['◜', '◝', '◞', '◟'][Math.floor(elapsed * 8) % 4]} THINKING`,
+      terminalX + terminalWidth - 18 * unit, inputY + (portrait ? 45 : 35) * unit, PALETTE.signalLight, smallSize)
     context.textAlign = 'left'
   } else if (state.speaking) {
-    context.textAlign = 'right'
-    const bars = Array.from({ length: 9 }, (_, index) => 3 + Math.abs(Math.sin(elapsed * 5 + index)) * 11)
+    const bars = Array.from({ length: 7 }, (_, index) => 3 + Math.abs(Math.sin(elapsed * 5 + index)) * 10)
     bars.forEach((bar, index) => {
-      context.fillStyle = PALETTE.mid
-      context.fillRect(terminalX + terminalWidth - (22 + index * 7) * unit, inputY + (29 - bar / 2) * unit, 2 * unit, bar * unit)
+      context.fillStyle = PALETTE.signalLight
+      context.fillRect(terminalX + terminalWidth - (18 + index * 7) * unit,
+        inputY + ((portrait ? 39 : 29) - bar / 2) * unit, 2 * unit, bar * unit)
     })
+  }
+  context.textAlign = 'right'
+  drawText(context, `TTY CANON  //  HIST ${String(state.historyDepth).padStart(2, '0')}`,
+    terminalX + terminalWidth - 18 * unit, inputY - 9 * unit, PALETTE.dim, smallSize, 600)
+  context.textAlign = 'left'
+  context.restore()
+  } else {
+    context.textAlign = 'center'
+    drawText(context, '[ / ] OPEN TTY    //    CLICK AN AGENT TO CONNECT',
+      width / 2, height - margin - Math.round(30 * unit), PALETTE.dim, smallSize, 600)
     context.textAlign = 'left'
   }
 
   const stages: RitualStage[] = ['arrive', 'bury', 'summon', 'dream', 'leave']
   const labels = ['ARRIVE', 'BURY', 'SUMMON', 'DREAM', 'LEAVE']
   const footerY = height - margin
-  const footerWidth = Math.min(width - margin * 2, Math.round(650 * unit))
+  const footerWidth = Math.min(width - margin * 2, Math.round((portrait ? 650 : 760) * unit))
   const footerX = (width - footerWidth) / 2
   labels.forEach((label, index) => {
     const x = footerX + (footerWidth / (labels.length - 1)) * index
     const active = stages[index] === state.ritualStage
     context.textAlign = index === 0 ? 'left' : index === labels.length - 1 ? 'right' : 'center'
-    drawText(context, `${String(index + 1).padStart(2, '0')} ${label}`, x, footerY, active ? PALETTE.white : PALETTE.dim, smallSize, active ? 700 : 400)
+    drawText(context, `${String(index + 1).padStart(2, '0')} ${label}`, x, footerY,
+      active ? PALETTE.signalLight : PALETTE.dim, smallSize, active ? 700 : 400)
   })
   context.textAlign = 'left'
 }

@@ -1,4 +1,4 @@
-import { sqliteTable, text, integer, real } from 'drizzle-orm/sqlite-core';
+import { sqliteTable, text, integer, real, uniqueIndex } from 'drizzle-orm/sqlite-core';
 
 // ── graves ──────────────────────────────────────────────────
 
@@ -39,6 +39,21 @@ export const memories = sqliteTable('memories', {
   source_type: text('source_type').notNull(), // 'promoted' | 'manual' | 'image'
   created_at: integer('created_at', { mode: 'timestamp' }).notNull().$defaultFn(() => new Date()),
 });
+
+// ── evolving agent memory ──────────────────────────────────
+
+export const agentMemories = sqliteTable('agent_memories', {
+  id: text('id').primaryKey(),
+  grave_id: text('grave_id').notNull().references(() => graves.id),
+  memory_key: text('memory_key').notNull(),
+  content: text('content').notNull(),
+  confidence: real('confidence').notNull().default(0.5),
+  version: integer('version').notNull().default(1),
+  created_at: integer('created_at', { mode: 'timestamp' }).notNull().$defaultFn(() => new Date()),
+  updated_at: integer('updated_at', { mode: 'timestamp' }).notNull().$defaultFn(() => new Date()),
+}, (table) => [
+  uniqueIndex('agent_memories_grave_key').on(table.grave_id, table.memory_key),
+]);
 
 // ── dreams ──────────────────────────────────────────────────
 

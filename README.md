@@ -1,73 +1,97 @@
 # 0xRIP
 
-Files preserve evidence. 0xRIP creates a place to return to: bury memories, summon data souls, and revisit what remains through a monochrome 3D terminal.
+0xRIP explores two connected systems: a Three.js/WebGL world that can grow into an open spatial platform, and one Pi Agent whose understanding can keep evolving across visits.
 
-> Experimental project. A “soul” is an AI-generated persona built from the memories and profile supplied to it; it is not the represented person.
->
-> Runtime state is persisted locally, but inference is not local: conversation context and media prompts are sent to MiniMax for processing.
+The current scene is an impossible memorial inhabited by 12 bundled Role NPCs. Each Role maps one stable world identity to one `src/role/*/SKILL.md`, one Pi Agent context, and its own evolving memory. Conversation history, episodic memory, and versioned semantic memory persist locally; inference is selected through a provider-neutral Pi runtime.
 
-## Run Locally
+> Experimental project. An Agent is generated behavior shaped by supplied context and memory; it is not the represented person.
 
-Prerequisites: [Bun](https://bun.sh) and the MiniMax `mmx` CLI.
+## Run locally
+
+Prerequisite: [Bun](https://bun.sh).
 
 ```bash
 bun install
-npm install -g mmx-cli
-mmx auth login --api-key <key>
 ```
 
-Copy `.env.example` to `.env` and set the text-agent credential:
+Copy `.env.example` to `.env` and configure the text model:
 
 ```dotenv
-MINIMAX_CN_API_KEY=<minimax-api-key>
+PI_PROVIDER=minimax-cn
+PI_MODEL=MiniMax-M2.7
+PI_API_KEY=<provider-api-key>
 ```
 
-Start the API and web client in separate terminals:
+The Pi runtime also recognizes the existing MiniMax Anthropic-compatible environment without copying the secret: `ANTHROPIC_BASE_URL=https://api.minimaxi.com/anthropic` plus `ANTHROPIC_API_KEY`. Explicit `PI_*` values take precedence.
+
+Start the API and frontend in separate terminals:
 
 ```bash
-bun run dev   # Bun API: http://localhost:8000
-bun run web   # Vite UI: http://localhost:5173
+bun run dev   # http://localhost:8000
+bun run web   # http://localhost:5173
 ```
 
-The server creates `.rip/` automatically. `ANTHROPIC_API_KEY` remains a compatibility fallback for existing local environments.
+No global CLI or separate provider authentication command is required. The server creates `.rip/` and the SQLite database automatically.
 
-Before submitting changes, run `bun run check` for client/server/test types, Bun tests, and the production build. For visible changes, run `bun run test:visual`; its TypeScript Playwright harness verifies seven ritual states at desktop and mobile sizes.
+Run `bun run check` before submitting changes. Run `bun run test:visual` for WebGL changes and `bun run test:persistence` for storage/deployment changes.
 
-## Production Deployment
+## Product core
 
-The frontend is hosted on Vercel. The Bun API is defined by `render.yaml` as a Render Starter service in Singapore with a 1 GB persistent disk mounted at `/var/data`. SQLite, memory files, MMX credentials, and generated media all use that mount.
+### 1. A 3D world, not a dashboard
 
-Render requires `MINIMAX_CN_API_KEY` as a secret. The production launcher authenticates both the Pi SDK and the pinned `mmx-cli` boundary before serving traffic. Render checks `GET /health`; locally, `bun run test:persistence` proves a created grave survives an API process restart.
+The visible application is one WebGL canvas. React Three Fiber composes the world, Agent NPCs, spatial selection, atmosphere, and a CanvasTexture command surface. The current authored memorial is the first world region; world traversal, regions, and spatial Agent activity are the next system layer.
 
-After the backend is live, set Vercel's `VITE_API_URL` to its HTTPS `.onrender.com` origin and redeploy the frontend.
+### 2. One continuously evolving Agent system
 
-## Core Experience
+The server runs one Pi Agent architecture for every selected Role identity. It assembles that Role's bundled Skill, profile, recent conversation, episodic memory, and versioned semantic memory. The Agent can call `evolve_memory` to create or revise a durable understanding; reusing a semantic key increments its version instead of creating disconnected duplicates.
 
-The interface is one WebGL canvas: a Three.js graveyard and a CanvasTexture terminal share the same render surface, with no visible HTML UI. Type `/` to discover commands.
+```text
+visitor -> Pi Agent -> response
+             |  ^
+             v  |
+      evolving SQLite memory
+```
+
+### 3. Skills initialize Role NPCs
+
+Every directory under `src/role/` contains one bundled `SKILL.md`. Startup idempotently materializes those 12 definitions as durable NPCs; clicking one selects its stable ID, loads its Skill into the Pi system prompt, and opens its SSE terminal channel. Skills initialize behavior, while SQLite identity and memory preserve continuity independently of the selected model.
+
+## Current interaction
+
+The first frame has no open dialog: only a quiet bottom shortcut remains over the world. Click an Agent to open its bottom terminal channel, or begin typing `/` to open the separate system console and discover commands.
 
 | Command | Action |
 | --- | --- |
-| `/bury` | Create a grave from identity, media, and persona choices |
-| `/summon <id>` | Open a streaming conversation with a grave |
-| `/dream <id>` | Generate a video dream from stored memories |
-| `/dreams <id>` | List dream status and result URLs |
-| `/list` | List graves and generated-media markers |
-| `/help`, `/clear` | Discover commands or clear terminal output |
-| `/quit` | Close the current summon channel and return to command mode |
+| `/bury` | Create a durable identity and NPC |
+| `/list` | List durable identities |
+| `/help`, `/clear` | Discover commands or clear output |
+| `/quit` | Close the current channel |
 
-## Why It Stands Out
+Legacy media and dream HTTP routes remain temporarily for wire compatibility, but no media provider is configured and valid generation requests return `503`. They are not part of the current product core.
 
-- **A place, not a profile:** identity, memory, media, and presence gather around one grave.
-- **A ritual, not a dashboard:** camera, terminal, streaming, sound, and silence form one deliberate encounter.
-- **Multimodal memory, not a demo reel:** photos become remembered descriptions, epitaphs become memorial media, and accumulated traces become dreams.
-- **Honest continuity:** the project remembers across visits without claiming that a generated persona is the original person.
+Conversation has no slash-command shortcut: click an Agent in the world to open its bottom channel, then type a message. `/quit` closes that channel and hides the panel again. Typing `/` while no channel is open reveals a system-command console; it never starts an Agent conversation.
 
-## Architecture
+The CanvasTexture console uses canonical TTY-style line editing rather than end-only text entry:
 
-The browser talks to a Bun API through typed JSON, multipart, and SSE transport. The API owns the SQLite database, Markdown/media files, the Pi-powered MiniMax text agent, and five `mmx-cli` media adapters. See [Current Architecture](docs/architecture.md) for module boundaries, core flows, persistence ownership, deployment, and verification evidence. Production risks and incomplete behavior are tracked in [Known Implementation Limitations](docs/known-limitations.md).
+| Keys | Behavior |
+| --- | --- |
+| `←` / `→`, `Ctrl+B` / `Ctrl+F` | Move by character |
+| `Ctrl+←` / `Ctrl+→`, `Alt+B` / `Alt+F` | Move by word |
+| `Ctrl+A` / `Ctrl+E` | Move to line start/end |
+| `↑` / `↓`, `Ctrl+P` / `Ctrl+N` | Traverse command history |
+| `Ctrl+R` | Reverse-search history |
+| `Ctrl+U` / `Ctrl+K`, `Ctrl+W` / `Alt+D` | Kill line or word ranges |
+| `Ctrl+Y` | Yank the last killed range |
+| `Ctrl+L` | Clear the visible terminal while keeping the channel |
+| `Ctrl+C` / `Ctrl+D` | Interrupt the active request / send EOF or logout |
+| `Tab`, `PageUp` / `PageDown` | Complete suggestions / scroll output |
 
-## Documentation
+Each accepted key produces a short synthesized switch sound, a restrained WebGL panel recoil, a signal-line flash, and supported-device haptic feedback.
 
-Start with the [documentation index](docs/README.md). Product intent lives in [Product Story](docs/story/story.md), implementation in [Current Architecture](docs/architecture.md), defects in [Known Implementation Limitations](docs/known-limitations.md), migration history in the [Refactor Record](docs/refactor.md), visual rules in [UI Design](docs/ui/DESIGN.md), delivery status in the [Roadmap](docs/roadmap.md), and provider details in [MiniMax Integration](docs/api/minimax.md).
+## Architecture and deployment
+
+The browser uses typed JSON, multipart, and SSE calls to a Bun API. The API owns SQLite, session Markdown, uploaded files, and the Pi Agent. Production starts the API directly with `bun run start`; Render persists `RIP_DATA_DIR` and `RIP_DB_PATH` under `/var/data` and reads the generic `PI_*` runtime variables.
+
+See [Current Architecture](docs/architecture.md), [Product Story](docs/story/story.md), [Roadmap](docs/roadmap.md), and [Known Limitations](docs/known-limitations.md). The [documentation index](docs/README.md) identifies the owner of each document.
 
 Licensed under Apache-2.0.

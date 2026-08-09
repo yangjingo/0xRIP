@@ -1,7 +1,7 @@
 /**
- * Context manager for 0xRIP ghost conversations.
+ * Context manager for persistent 0xRIP Role Agent conversations.
  *
- * Assembles the full message array sent to the Claude API:
+ * Assembles the provider-independent message array sent through Pi:
  *   [system_prompt, ...conversation_history, user_message]
  *
  * Short-term memory lives on the filesystem (.rip/<grave_id>/sessions/).
@@ -9,11 +9,11 @@
  */
 
 import type { Grave } from '../../shared/contracts';
-import { addMemory, readGraveShortTerm } from '../services/memory';
-import { getSkillBody } from '../services/skills';
+import { addMemory, listEvolvingMemories, readGraveShortTerm } from '../services/memory';
+import { getRoleSkillBody } from '../services/roles';
 import { db, eq } from '../db/client';
 import { memories } from '../db/schema';
-import { buildGhostPrompt } from './prompts/ghost';
+import { buildRolePrompt } from './prompts/role';
 
 // ── Types ──────────────────────────────────────────────────────
 
@@ -26,7 +26,7 @@ export interface Message {
 
 export class ContextManager {
   /**
-   * Build the full messages array for a Claude API call.
+   * Build the full messages array for a Pi Agent turn.
    * Order: [system_prompt, ...history, user_message]
    */
   async buildMessages(
@@ -50,29 +50,29 @@ export class ContextManager {
     ];
   }
 
-  private skillPersonaCache: Map<string, string | null> = new Map();
+  private roleSkillCache: Map<string, string | null> = new Map();
 
   /**
-   * Return the system prompt combining ghost persona, skill persona, and memory context.
+   * Return the system prompt combining the durable Role identity and its Skill context.
    */
   async getSystemPrompt(grave: Grave): Promise<string> {
-    const skillType = grave.skillType;
-    let skillPersona: string | null = null;
+    const roleSlug = grave.skillType;
+    let roleSkill: string | null = null;
 
-    if (skillType) {
-      if (this.skillPersonaCache.has(skillType)) {
-        skillPersona = this.skillPersonaCache.get(skillType)!;
+    if (roleSlug) {
+      if (this.roleSkillCache.has(roleSlug)) {
+        roleSkill = this.roleSkillCache.get(roleSlug)!;
       } else {
-        skillPersona = await getSkillBody(skillType);
-        this.skillPersonaCache.set(skillType, skillPersona);
+        roleSkill = await getRoleSkillBody(roleSlug);
+        this.roleSkillCache.set(roleSlug, roleSkill);
       }
     }
 
-    return buildGhostPrompt({
+    return buildRolePrompt({
       name: grave.name,
       epitaph: grave.epitaph,
-      skillType,
-      skillPersona,
+      roleSlug,
+      roleSkill,
       voiceId: grave.voiceId ?? null,
       photos: grave.photos ?? undefined,
     });
@@ -85,6 +85,14 @@ export class ContextManager {
   async getMemoryContext(graveId: string): Promise<string> {
     const parts: string[] = [];
 
+    const evolving = await listEvolvingMemories(graveId);
+    if (evolving.length > 0) {
+      const semanticText = evolving.map((memory) => (
+        `- ${memory.key} [v${memory.version}, confidence ${memory.confidence.toFixed(2)}]: ${memory.content}`
+      )).join('\n');
+      parts.push(`[Evolving Memory]\n${semanticText}`);
+    }
+
     // Short-term: filesystem (.rip/<grave_id>/sessions/)
     const shortTerm = await readGraveShortTerm(graveId);
     if (shortTerm) {
@@ -95,7 +103,8 @@ export class ContextManager {
     const rows = await db
       .select({ content: memories.content })
       .from(memories)
-      .where(eq(memories.grave_id, graveId));
+      .where(eq(memories.grave_id, graveId))
+      .limit(40);
 
     if (rows.length > 0) {
       const longTermText = rows.map((r) => r.content).join('\n');
