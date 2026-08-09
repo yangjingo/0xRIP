@@ -31,12 +31,12 @@ The free demonstration environment was deployed on 2026-08-09 from commit `621f1
 
 | Surface | URL | Verified state |
 | --- | --- | --- |
-| Three.js/WebGL frontend | <https://0xrip-git-demo-free-postgres-yangjing-s-projects.vercel.app> | Stable demo-branch alias; Vercel Preview `Ready` |
+| Three.js/WebGL frontend | <https://0xrip-previvew.vercel.app> | User-selected stable alias; Vercel Preview `Ready` |
 | Bun/Pi Agent API | <https://zeroxrip-demo-api.onrender.com> | Render Free Web Service `live` |
 | Health check | <https://zeroxrip-demo-api.onrender.com/health> | `200`, `{ "status": "ok" }` |
 | Role contract | <https://zeroxrip-demo-api.onrender.com/api/roles> | `200`, 12 Role NPCs |
 
-Render normalized the requested service name `0xrip-demo-api` to the public hostname prefix `zeroxrip-demo-api`. The managed database is `0xrip-demo-db`; its connection string remains private and is injected through the Blueprint. Vercel stores `VITE_API_URL` only for Preview deployments of `demo/free-postgres`. Deployment `0xrip-az2n7qoaq-yangjing-s-projects.vercel.app` is assigned to the existing stable demo-branch alias above; `0xrip.vercel.app` remains on the Production deployment.
+Render normalized the requested service name `0xrip-demo-api` to the public hostname prefix `zeroxrip-demo-api`. The managed database is `0xrip-demo-db`; its connection string remains private and is injected through the Blueprint. Vercel stores `VITE_API_URL` only for Preview deployments of `demo/free-postgres`. Deployment `0xrip-az2n7qoaq-yangjing-s-projects.vercel.app` is assigned to `0xrip-previvew.vercel.app` and the generated demo-branch alias; `0xrip.vercel.app` remains on the Production deployment.
 
 ## Free-tier limits
 
