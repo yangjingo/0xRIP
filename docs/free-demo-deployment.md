@@ -25,6 +25,19 @@ Vercel Preview: React + Three.js/WebGL
 
 Local development and tests use file-backed PGlite, a PostgreSQL-compatible WASM runtime supported by Bun. Render injects its managed connection string through `DATABASE_URL`; the server selects the remote `postgres.js` adapter automatically.
 
+## Live deployment record
+
+The free demonstration environment was deployed on 2026-08-09 from commit `621f131` on `demo/free-postgres`:
+
+| Surface | URL | Verified state |
+| --- | --- | --- |
+| Three.js/WebGL frontend | <https://0xrip-git-demo-free-postgres-yangjing-s-projects.vercel.app> | Stable demo-branch alias; Vercel Preview `Ready` |
+| Bun/Pi Agent API | <https://zeroxrip-demo-api.onrender.com> | Render Free Web Service `live` |
+| Health check | <https://zeroxrip-demo-api.onrender.com/health> | `200`, `{ "status": "ok" }` |
+| Role contract | <https://zeroxrip-demo-api.onrender.com/api/roles> | `200`, 12 Role NPCs |
+
+Render normalized the requested service name `0xrip-demo-api` to the public hostname prefix `zeroxrip-demo-api`. The managed database is `0xrip-demo-db`; its connection string remains private and is injected through the Blueprint. Vercel stores `VITE_API_URL` only for Preview deployments of `demo/free-postgres`. Deployment `0xrip-az2n7qoaq-yangjing-s-projects.vercel.app` is assigned to the existing stable demo-branch alias above; `0xrip.vercel.app` remains on the Production deployment.
+
 ## Free-tier limits
 
 This is a demonstration environment, not durable production infrastructure:
@@ -114,14 +127,14 @@ Keep the free demo isolated from the eventual Production environment. Add the Re
 
 ```powershell
 $apiOrigin = 'https://<exact-render-demo-origin>'
-$apiOrigin | vercel env add VITE_API_URL preview
+vercel env add VITE_API_URL preview demo/free-postgres --value $apiOrigin --yes
 vercel deploy . -y
 ```
 
 If the variable already exists:
 
 ```powershell
-$apiOrigin | vercel env update VITE_API_URL preview
+vercel env update VITE_API_URL preview demo/free-postgres --value $apiOrigin --yes
 vercel deploy . -y
 ```
 
@@ -144,7 +157,7 @@ Then verify the Vercel Preview:
 4. An `evolve_memory` update remains after the web service sleeps or redeploys.
 5. The first request after 15 idle minutes is allowed to cold-start.
 
-At the time of the refactor, the unchanged local gate reports 75 passing tests, 0 failures, and 272 assertions. Rerun the gate before every deployment rather than treating this record as permanent evidence.
+For the recorded deployment, `bun run check` reported 76 passing tests, 0 failures, 277 assertions, and a successful production build. `bun run test:persistence` passed the process-restart smoke test, while `bun run test:visual` passed seven WebGL ritual states at two viewports. Rerun the gate before every deployment rather than treating this record as permanent evidence.
 
 ## Tools used
 
