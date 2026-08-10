@@ -14,6 +14,7 @@ import {
   type TerminalLine,
   type TerminalMode,
   type RitualStage,
+  type TerminalSize,
 } from './model'
 import { completeSuggestion, moveSuggestion } from './suggestions'
 import { createTtyBuffer, reduceTtyBuffer, type TtyAction } from './tty'
@@ -43,6 +44,7 @@ export function useTerminalController() {
   const [scrollOffset, setScrollOffset] = useState(0)
   const [photoRequest, setPhotoRequest] = useState(0)
   const [panelOpen, setPanelOpen] = useState(false)
+  const [terminalSize, setTerminalSize] = useState<TerminalSize>('docked')
 
   const append = useCallback((...next: TerminalLine[]) => {
     setLines((current) => [...current, ...next])
@@ -204,6 +206,17 @@ export function useTerminalController() {
     await execute('/quit')
   }, [append, busy, chat, execute, mode, panelOpen, ritualStage, selectedGrave, setRitualStage])
 
+  const activateTerminalSize = useCallback((size: TerminalSize) => {
+    setPanelOpen(true)
+    setTerminalSize(size)
+  }, [])
+
+  const cycleTerminalSize = useCallback(() => {
+    const sizes: TerminalSize[] = ['docked', 'expanded', 'fullscreen']
+    const current = Math.max(0, sizes.indexOf(terminalSize))
+    activateTerminalSize(sizes[(current + 1) % sizes.length])
+  }, [activateTerminalSize, terminalSize])
+
   const applySuggestion = useCallback(() => {
     const suggestion = suggestions.suggestions[suggestions.selected]
     if (!suggestion) return false
@@ -216,6 +229,16 @@ export function useTerminalController() {
     const control = event.ctrlKey || event.metaKey
     const lower = event.key.toLowerCase()
 
+    if (event.altKey && event.key === 'Enter') {
+      event.preventDefault()
+      cycleTerminalSize()
+      return
+    }
+    if (event.key === 'Escape' && terminalSize !== 'docked') {
+      event.preventDefault()
+      activateTerminalSize(terminalSize === 'fullscreen' ? 'expanded' : 'docked')
+      return
+    }
     if (event.altKey && /^[1-5]$/.test(event.key)) {
       event.preventDefault()
       void activateRitualTab((['arrive', 'bury', 'summon', 'dream', 'leave'] as RitualStage[])[Number(event.key) - 1])
@@ -338,8 +361,9 @@ export function useTerminalController() {
       event.preventDefault()
       applySuggestion()
     }
-  }, [activateRitualTab, append, applySuggestion, busy, chat, editTty, mode, ritualStage,
-    setRitualStage, submit, suggestions])
+  }, [activateRitualTab, activateTerminalSize, append, applySuggestion, busy, chat,
+    cycleTerminalSize, editTty, mode, ritualStage, setRitualStage, submit, suggestions,
+    terminalSize])
 
   const insertText = useCallback((text: string) => {
     if (!busy) editTty({ type: 'insert', text })
@@ -351,9 +375,9 @@ export function useTerminalController() {
 
   return {
     lines, input: tty.value, cursor: tty.cursor, historyDepth: tty.history.length,
-    busy, speaking, mode, scrollOffset, photoRequest, panelOpen,
+    busy, speaking, mode, scrollOffset, photoRequest, panelOpen, terminalSize,
     selectedGrave, burialStep: burial.step, suggestions,
-    scroll, insertText, onKeyDown, applySuggestion, activateRitualTab,
+    scroll, insertText, onKeyDown, applySuggestion, activateRitualTab, activateTerminalSize,
     onPhotoSelected: burial.selectPhoto,
   }
 }

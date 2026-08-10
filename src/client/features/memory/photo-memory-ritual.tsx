@@ -136,9 +136,9 @@ export function PhotoMemoryRitual() {
 
   useFrame(({ clock, camera, invalidate }, delta) => {
     if (!memoryRitual || !root.current || !card.current || completed.current) return
-    if (window.__RIP_VISUAL_TEST__?.freezePhotoMemory) return
-    elapsed.current += delta * (reducedMotion ? 2.4 : 1)
-    const frame = photoMemoryFrame(elapsed.current)
+    const freezeForVisualTest = window.__RIP_VISUAL_TEST__?.freezePhotoMemory === true
+    if (!freezeForVisualTest) elapsed.current += delta * (reducedMotion ? 2.4 : 1)
+    const frame = photoMemoryFrame(freezeForVisualTest ? 1.44 : elapsed.current)
     const time = clock.elapsedTime
     const scale = Math.max(0.001, frame.cardScale)
 
@@ -183,7 +183,7 @@ export function PhotoMemoryRitual() {
       ring.scale.setScalar(pulse)
     })
 
-    if (frame.phase === 'complete') {
+    if (frame.phase === 'complete' && !freezeForVisualTest) {
       completed.current = true
       completePhotoMemory(memoryRitual.id)
       return

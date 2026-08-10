@@ -29,6 +29,7 @@ interface WebGLDebugState {
   selectedSuggestion: number
   agentCount: number
   panelOpen: boolean
+  terminalSize: 'docked' | 'expanded' | 'fullscreen'
   cursor: number
   historyDepth: number
   keyStrike: number
@@ -269,6 +270,24 @@ async function checkViewport(browser: Browser, viewport: typeof viewports[number
   await capture(page, 'selection', viewport.name)
   mark('selection')
 
+  await page.keyboard.press('Alt+Enter')
+  state = await waitForState(page, (current) => current.terminalSize === 'expanded')
+  expect(state.panelOpen).toBe(true)
+  await capture(page, 'terminal-expanded', viewport.name)
+  mark('terminal-expanded')
+
+  await page.keyboard.press('Alt+Enter')
+  state = await waitForState(page, (current) => current.terminalSize === 'fullscreen')
+  expect(state.panelOpen).toBe(true)
+  await capture(page, 'terminal-fullscreen', viewport.name)
+  mark('terminal-fullscreen')
+
+  await page.keyboard.press('Escape')
+  await waitForState(page, (current) => current.terminalSize === 'expanded')
+  await page.keyboard.press('Escape')
+  await waitForState(page, (current) => current.terminalSize === 'docked')
+
+  await page.evaluate(() => { window.__RIP_VISUAL_TEST__!.freezePhotoMemory = true })
   await page.evaluate(async () => {
     const memoryCanvas = document.createElement('canvas')
     memoryCanvas.width = 720
@@ -325,10 +344,8 @@ async function checkViewport(browser: Browser, viewport: typeof viewports[number
     && typeof current.memoryRitualId === 'number'
   ))
   expect(state.memoryIngressState).toBe('absorbing')
-  await page.waitForTimeout(600)
   state = await readState(page)
   expect(state.memoryIngressState).toBe('absorbing')
-  await page.evaluate(() => { window.__RIP_VISUAL_TEST__!.freezePhotoMemory = true })
   await capture(page, 'photo-memory', viewport.name)
   await page.evaluate(() => {
     window.__RIP_VISUAL_TEST__!.freezePhotoMemory = false
@@ -391,7 +408,7 @@ async function main() {
     webUrl = `http://127.0.0.1:${address.port}`
     browser = await chromium.launch({ headless: true })
     for (const viewport of viewports) await checkViewport(browser, viewport)
-    console.log(`visual checks passed: 8 WebGL ritual states × ${viewports.length} TypeScript Playwright viewport(s)`)
+    console.log(`visual checks passed: 10 WebGL ritual states × ${viewports.length} TypeScript Playwright viewport(s)`)
   } finally {
     if (browser) await Promise.race([browser.close(), new Promise((resolve) => setTimeout(resolve, 5_000))])
     if (vite) await Promise.race([vite.close(), new Promise((resolve) => setTimeout(resolve, 5_000))])

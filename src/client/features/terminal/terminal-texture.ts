@@ -1,4 +1,4 @@
-import type { RitualStage, TerminalLine, TerminalMode } from './model'
+import type { RitualStage, TerminalLine, TerminalMode, TerminalSize } from './model'
 import type { TerminalSuggestion } from './suggestions'
 import type { MemoryIngressState } from '../../store/store'
 
@@ -24,6 +24,7 @@ export interface TerminalTextureState {
   selectedSuggestion: number
   suggestionsVisible: boolean
   panelOpen: boolean
+  terminalSize: TerminalSize
   cursor: number
   historyDepth: number
   keyStrike: number
@@ -54,6 +55,12 @@ export const TERMINAL_RITUAL_TABS: ReadonlyArray<{ stage: RitualStage; label: st
   { stage: 'summon', label: 'SUMMON' },
   { stage: 'dream', label: 'DREAM' },
   { stage: 'leave', label: 'LEAVE' },
+]
+
+export const TERMINAL_SIZE_CONTROLS: ReadonlyArray<{ size: TerminalSize; label: string }> = [
+  { size: 'docked', label: 'DOCK' },
+  { size: 'expanded', label: 'LARGE' },
+  { size: 'fullscreen', label: 'FULL' },
 ]
 
 export interface TerminalTextureMetrics {
@@ -96,34 +103,108 @@ export function terminalTextureMetrics(
   }
 }
 
+interface TerminalPanelGeometry {
+  portrait: boolean
+  unit: number
+  margin: number
+  terminalX: number
+  terminalY: number
+  terminalWidth: number
+  terminalHeight: number
+  channelHeaderHeight: number
+  tabsHeight: number
+}
+
+function terminalPanelGeometry(
+  width: number,
+  height: number,
+  mode: TerminalMode,
+  terminalSize: TerminalSize,
+): TerminalPanelGeometry {
+  const portrait = height > width * 1.15
+  const unit = Math.max(1, width / (portrait ? 720 : 1280))
+  const margin = Math.round(width * (portrait ? 0.05 : 0.035))
+  const channelOpen = mode === 'chat' || mode === 'bury'
+  const dockedHeight = portrait
+    ? Math.round(height * (channelOpen ? 0.39 : 0.23))
+    : Math.round((channelOpen ? 270 : 170) * unit)
+  const terminalHeight = terminalSize === 'fullscreen'
+    ? height - margin * 2
+    : terminalSize === 'expanded'
+      ? Math.round(height * (portrait ? 0.62 : 0.64))
+      : dockedHeight
+  const terminalWidth = width - margin * 2
+  const channelHeaderHeight = Math.round((portrait ? 72 : 42) * unit)
+  const tabsHeight = Math.round((portrait ? 38 : 30) * unit)
+
+  return {
+    portrait,
+    unit,
+    margin,
+    terminalX: margin,
+    terminalY: height - margin - terminalHeight,
+    terminalWidth,
+    terminalHeight,
+    channelHeaderHeight,
+    tabsHeight,
+  }
+}
+
+function terminalSizeControlGeometry(geometry: TerminalPanelGeometry) {
+  const buttonWidth = (geometry.portrait ? 76 : 56) * geometry.unit
+  const gap = (geometry.portrait ? 6 : 4) * geometry.unit
+  const groupWidth = buttonWidth * TERMINAL_SIZE_CONTROLS.length + gap * (TERMINAL_SIZE_CONTROLS.length - 1)
+  const verticalInset = (geometry.portrait ? 6 : 8) * geometry.unit
+  return {
+    buttonWidth,
+    gap,
+    groupWidth,
+    x: geometry.terminalX + geometry.terminalWidth - 14 * geometry.unit - groupWidth,
+    y: geometry.terminalY + verticalInset,
+    height: geometry.channelHeaderHeight - verticalInset * 2,
+  }
+}
+
 export function terminalRitualTabAt(
   width: number,
   height: number,
   mode: TerminalMode,
   panelOpen: boolean,
+  terminalSize: TerminalSize,
   x: number,
   y: number,
 ): RitualStage | null {
   if (!panelOpen) return null
-  const portrait = height > width * 1.15
-  const unit = Math.max(1, width / (portrait ? 720 : 1280))
-  const margin = Math.round(width * (portrait ? 0.05 : 0.035))
-  const channelOpen = mode === 'chat' || mode === 'bury'
-  const terminalHeight = portrait
-    ? Math.round(height * (channelOpen ? 0.39 : 0.23))
-    : Math.round((channelOpen ? 270 : 170) * unit)
-  const terminalY = height - margin - terminalHeight
-  const channelHeaderHeight = Math.round((portrait ? 52 : 42) * unit)
-  const tabsHeight = Math.round((portrait ? 38 : 30) * unit)
-  const terminalWidth = width - margin * 2
-  const tabsY = terminalY + channelHeaderHeight
+  const geometry = terminalPanelGeometry(width, height, mode, terminalSize)
+  const tabsY = geometry.terminalY + geometry.channelHeaderHeight
 
-  if (x < margin || x > width - margin || y < tabsY || y > tabsY + tabsHeight) return null
+  if (x < geometry.terminalX || x > geometry.terminalX + geometry.terminalWidth
+    || y < tabsY || y > tabsY + geometry.tabsHeight) return null
   const index = Math.min(
     TERMINAL_RITUAL_TABS.length - 1,
-    Math.floor(((x - margin) / terminalWidth) * TERMINAL_RITUAL_TABS.length),
+    Math.floor(((x - geometry.terminalX) / geometry.terminalWidth) * TERMINAL_RITUAL_TABS.length),
   )
   return TERMINAL_RITUAL_TABS[index]?.stage ?? null
+}
+
+export function terminalSizeControlAt(
+  width: number,
+  height: number,
+  mode: TerminalMode,
+  panelOpen: boolean,
+  terminalSize: TerminalSize,
+  x: number,
+  y: number,
+): TerminalSize | null {
+  if (!panelOpen) return null
+  const controls = terminalSizeControlGeometry(terminalPanelGeometry(width, height, mode, terminalSize))
+  if (y < controls.y || y > controls.y + controls.height) return null
+  const offset = x - controls.x
+  if (offset < 0 || offset > controls.groupWidth) return null
+  const stride = controls.buttonWidth + controls.gap
+  const index = Math.floor(offset / stride)
+  if (index >= TERMINAL_SIZE_CONTROLS.length || offset - index * stride > controls.buttonWidth) return null
+  return TERMINAL_SIZE_CONTROLS[index]?.size ?? null
 }
 
 function monoFont(size: number, weight = 400) {
@@ -256,6 +337,34 @@ function drawRitualTabs(
   context.textAlign = 'left'
 }
 
+function drawTerminalSizeControls(
+  context: CanvasRenderingContext2D,
+  state: TerminalTextureState,
+  geometry: TerminalPanelGeometry,
+  fontSize: number,
+) {
+  const controls = terminalSizeControlGeometry(geometry)
+  TERMINAL_SIZE_CONTROLS.forEach((control, index) => {
+    const x = controls.x + index * (controls.buttonWidth + controls.gap)
+    const active = control.size === state.terminalSize
+    context.fillStyle = active ? 'rgba(168,77,63,0.24)' : 'rgba(8,9,10,0.72)'
+    context.fillRect(x, controls.y, controls.buttonWidth, controls.height)
+    context.strokeStyle = active ? 'rgba(217,130,104,0.82)' : 'rgba(201,193,179,0.18)'
+    context.lineWidth = Math.max(1, geometry.unit * 0.7)
+    context.strokeRect(x, controls.y, controls.buttonWidth, controls.height)
+    if (active) {
+      context.fillStyle = PALETTE.signalLight
+      context.fillRect(x + 7 * geometry.unit, controls.y + controls.height - Math.max(2, 2 * geometry.unit),
+        controls.buttonWidth - 14 * geometry.unit, Math.max(2, 2 * geometry.unit))
+    }
+    context.textAlign = 'center'
+    drawText(context, control.label, x + controls.buttonWidth / 2,
+      controls.y + controls.height * 0.66, active ? PALETTE.ivory : PALETTE.dim,
+      fontSize, active ? 700 : 500)
+  })
+  context.textAlign = 'left'
+}
+
 export function renderTerminalTexture(
   canvas: HTMLCanvasElement,
   state: TerminalTextureState,
@@ -341,15 +450,11 @@ export function renderTerminalTexture(
     strikeDirection * state.keyImpact * Math.max(0.5, unit * 0.7),
     state.keyImpact * Math.max(0.8, unit * 1.25),
   )
-  const terminalX = margin
-  const terminalWidth = width - margin * 2
-  const channelOpen = state.mode === 'chat' || state.mode === 'bury'
-  const terminalHeight = portrait
-    ? Math.round(height * (channelOpen ? 0.39 : 0.23))
-    : Math.round((channelOpen ? 270 : 170) * unit)
-  const terminalY = height - margin - terminalHeight
-  const channelHeaderHeight = Math.round((portrait ? 52 : 42) * unit)
-  const tabsHeight = Math.round((portrait ? 38 : 30) * unit)
+  const panelGeometry = terminalPanelGeometry(width, height, state.mode, state.terminalSize)
+  const {
+    terminalX, terminalY, terminalWidth, terminalHeight,
+    channelHeaderHeight, tabsHeight,
+  } = panelGeometry
   const headerHeight = channelHeaderHeight + tabsHeight
   const inputHeight = Math.round((portrait ? 70 : 54) * unit)
   const innerX = terminalX + Math.round((portrait ? 20 : 19) * unit)
@@ -384,10 +489,12 @@ export function renderTerminalTexture(
   drawText(context, state.header, innerX + 15 * unit,
     terminalY + (portrait ? 37 : 28) * unit, PALETTE.paper, smallSize, 700)
   if (!portrait) {
+    const controls = terminalSizeControlGeometry(panelGeometry)
     context.textAlign = 'right'
-    drawText(context, state.hint, terminalX + terminalWidth - 18 * unit, terminalY + 28 * unit, PALETTE.dim, smallSize)
+    drawText(context, state.hint, controls.x - 12 * unit, terminalY + 28 * unit, PALETTE.dim, smallSize)
     context.textAlign = 'left'
   }
+  drawTerminalSizeControls(context, state, panelGeometry, Math.round((portrait ? 13 : 9) * unit))
   drawRitualTabs(
     context,
     state,
