@@ -3,6 +3,7 @@ import type { Grave } from '../../../shared/contracts'
 import { summonApi } from '../../api/client'
 import { playEnter, speak, startAmbient, stopAmbient } from '../../hooks/sound'
 import type { TerminalLine, TerminalMode } from '../terminal/model'
+import { createTerminalStreamBuffer } from '../terminal/terminal-performance'
 import {
   agentHandle,
   buildAgentExchangePrompt,
@@ -49,13 +50,17 @@ export function useSummonRitual(options: SummonRitualOptions) {
     message: string,
   ) => {
     const label = `${agentHandle(grave)} ${grave.name}`
-    let reply = ''
     append({ text: `${label}> `, type: 'ghost' })
-    await summonApi.streamChat(grave.id, { message, session_id: activeSession }, (delta) => {
-      reply += delta
+    const stream = createTerminalStreamBuffer((reply) => {
       replaceLast({ text: `${label}> ${reply}`, type: 'ghost' })
-    }, controller.signal)
-    return reply
+    })
+    try {
+      await summonApi.streamChat(grave.id, { message, session_id: activeSession }, stream.push, controller.signal)
+      return stream.flush()
+    } catch (error) {
+      stream.cancel()
+      throw error
+    }
   }, [append, replaceLast])
 
   const send = useCallback(async (grave: Grave, message: string) => {
@@ -72,11 +77,17 @@ export function useSummonRitual(options: SummonRitualOptions) {
         activeSession = (await summonApi.createSession(grave.id)).session_id
         setSessionId(activeSession)
       }
-      let reply = ''
-      await summonApi.streamChat(grave.id, { message, session_id: activeSession }, (delta) => {
-        reply += delta
+      const stream = createTerminalStreamBuffer((reply) => {
         replaceLast({ text: reply, type: 'ghost' })
-      }, controller.signal)
+      })
+      let reply = ''
+      try {
+        await summonApi.streamChat(grave.id, { message, session_id: activeSession }, stream.push, controller.signal)
+        reply = stream.flush()
+      } catch (error) {
+        stream.cancel()
+        throw error
+      }
       if (reply) speak(reply, grave.voiceId, setSpeaking)
     } catch {
       replaceLast(controller.signal.aborted

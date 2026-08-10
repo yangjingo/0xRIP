@@ -24,6 +24,10 @@ Review at `1440×900` and `390×844` using the deterministic fixture servers sta
 - Camera azimuth and zoom change under world gestures, authored headings report `ALIGN`, reset returns to 45 degrees at `1.0X`, and terminal-open gestures leave that state unchanged.
 - Record reviewer, date, result, and accepted animation/provider differences below.
 
+## TTY performance baseline
+
+At `1440×900`, a headless Chromium instrumentation run typed the 38-character string `/collab @boss benchmark terminal input` with a 12 ms key delay. Before frame coalescing it observed 79 Canvas clears and 78 WebGL texture uploads during the burst; after optimization it observed 3 clears and 2 uploads. This is a relative render-work baseline for the same machine, not a device-independent FPS claim. The visible terminal still preserves every character, cursor position, suggestion, and mechanical key response. Stream batching and scrollback bounds are covered by `tests/unit/terminal-performance.test.ts`.
+
 | Reviewer | Date | Result | Accepted differences |
 | --- | --- | --- | --- |
 | Codex / Playwright | 2026-08-10 | Pass | Slash discovery, bounded primary/peer/synthesis streaming, controlled camera rotation/zoom/reset/lock, LARGE/FULL terminal modes, and both required viewports passed. |

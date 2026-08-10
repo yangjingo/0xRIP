@@ -72,6 +72,7 @@ NPC motion is presentation state; intelligence begins at the summon boundary. Ne
 - The open channel uses square double rules, an opaque ink surface, scanlines, shell-style prompts, typed prefixes, and a block cursor. It should read as an operational terminal rather than a translucent card.
 - Input follows canonical TTY/readline habits, including cursor/word movement, history and reverse search, kill/yank, interrupt, EOF, completion, paste, and output paging. The cursor must render at the true edit position.
 - Every accepted stroke gets one restrained physical response: a synthesized switch transient, sub-2-pixel WebGL recoil, brief rust signal flash, and optional short vibration. Key repeat may repeat the response; decorative idle movement must not imitate typing.
+- Keep the response on the GPU hot path: key feedback must not force per-frame CanvasTexture uploads. Coalesce texture work to one paint per browser frame, cap streamed text presentation near 30 FPS, and stop terminal-only animation paints while the panel is hidden.
 - Terminal history remains legible but visually subordinate to the monument.
 - The Agent readout names the selected soul and explains the click-to-talk interaction.
 - On portrait screens, preserve an unobstructed upper world field before allocating console height.
@@ -91,6 +92,7 @@ Allow slow NPC patrol, subtle body float, linked-signal rotation, streamed text,
 - Does a returning Agent visibly remain the same world identity while its server memory can evolve?
 - Do all four authored headings settle into `ALIGN`, while `FREE` angles reveal the bridge and stair depth offsets?
 - Can desktop and touch users rotate, inspect a local detail, reset the view, and open a terminal without gesture conflict?
+- Does a rapid input burst remain cursor-correct while producing at most one texture paint per browser frame, with no event-listener churn or unbounded scrollback growth?
 - Are stone, void, and rust signal the only color families?
 - Does the console remain readable at `1440×900` and `390×844` without swallowing the world?
 - Are every Grave/NPC state and all public ritual commands still backed by the existing API and persistence contracts?

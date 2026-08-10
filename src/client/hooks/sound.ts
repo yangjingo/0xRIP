@@ -4,6 +4,20 @@ import { mediaApi } from '../api/client'
 
 let audioCtx: AudioContext | null = null
 function ctx() { if (!audioCtx) audioCtx = new AudioContext(); return audioCtx }
+const strikeBuffers = new Map<string, AudioBuffer>()
+
+function strikeBuffer(c: AudioContext, key: string, duration: number, decay: number) {
+  const cached = strikeBuffers.get(key)
+  if (cached) return cached
+  const size = Math.floor(c.sampleRate * duration)
+  const buffer = c.createBuffer(1, size, c.sampleRate)
+  const data = buffer.getChannelData(0)
+  for (let index = 0; index < size; index += 1) {
+    data[index] = (Math.random() * 2 - 1) * Math.exp(-index / (size * decay))
+  }
+  strikeBuffers.set(key, buffer)
+  return buffer
+}
 
 // ── SFX ──────────────────────────────────────────────────
 
@@ -13,12 +27,8 @@ export function playKeyStrike(kind: KeyStrikeKind = 'key') {
   try {
     const c = ctx(); const t = c.currentTime
     const d = kind === 'enter' ? 0.065 : kind === 'space' ? 0.042 : 0.032
-    const sz = Math.floor(c.sampleRate * d)
-    const buf = c.createBuffer(1, sz, c.sampleRate)
-    const data = buf.getChannelData(0)
     const decay = kind === 'enter' ? 0.24 : 0.14
-    for (let i = 0; i < sz; i++) data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (sz * decay))
-    const s = c.createBufferSource(); s.buffer = buf
+    const s = c.createBufferSource(); s.buffer = strikeBuffer(c, `key:${kind}`, d, decay)
     const bpf = c.createBiquadFilter(); bpf.type = 'bandpass'
     bpf.frequency.value = kind === 'enter' ? 520 : kind === 'control' ? 1450 : kind === 'space' ? 980 : 2600 + Math.random() * 500
     bpf.Q.value = kind === 'enter' ? 0.65 : 1.1
@@ -37,11 +47,7 @@ export function playClick() {
 export function playEnter() {
   try {
     const c = ctx(); const t = c.currentTime; const d = 0.06
-    const sz = Math.floor(c.sampleRate * d)
-    const buf = c.createBuffer(1, sz, c.sampleRate)
-    const data = buf.getChannelData(0)
-    for (let i = 0; i < sz; i++) data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (sz * 0.2))
-    const s = c.createBufferSource(); s.buffer = buf
+    const s = c.createBufferSource(); s.buffer = strikeBuffer(c, 'enter', d, 0.2)
     const bpf = c.createBiquadFilter(); bpf.type = 'lowpass'; bpf.frequency.value = 600
     const g = c.createGain(); g.gain.setValueAtTime(0.07, t); g.gain.exponentialRampToValueAtTime(0.001, t + d)
     s.connect(bpf).connect(g).connect(c.destination); s.start(t); s.stop(t + d)
