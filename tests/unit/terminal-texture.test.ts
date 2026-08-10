@@ -1,7 +1,28 @@
 import { describe, expect, test } from 'bun:test'
-import { terminalTextureMetrics } from '../../src/client/features/terminal/terminal-texture'
+import {
+  TERMINAL_RITUAL_TABS,
+  terminalRitualTabAt,
+  terminalTextureMetrics,
+} from '../../src/client/features/terminal/terminal-texture'
 
 describe('terminal texture resolution', () => {
+  test('keeps the ritual progress ordered inside the terminal tab model', () => {
+    expect(TERMINAL_RITUAL_TABS).toEqual([
+      { stage: 'arrive', label: 'ARRIVE' },
+      { stage: 'bury', label: 'BURY' },
+      { stage: 'summon', label: 'SUMMON' },
+      { stage: 'dream', label: 'DREAM' },
+      { stage: 'leave', label: 'LEAVE' },
+    ])
+  })
+
+  test('maps desktop and portrait pointer positions to terminal tabs only when open', () => {
+    expect(terminalRitualTabAt(1440, 900, 'chat', true, 720, 610)).toBe('summon')
+    expect(terminalRitualTabAt(720, 1558, 'chat', true, 490, 985)).toBe('dream')
+    expect(terminalRitualTabAt(1440, 900, 'chat', false, 720, 610)).toBeNull()
+    expect(terminalRitualTabAt(1440, 900, 'chat', true, 720, 850)).toBeNull()
+  })
+
   test('renders desktop text above CSS-pixel resolution', () => {
     expect(terminalTextureMetrics(1440, 900, 1)).toEqual({
       logicalWidth: 1440,

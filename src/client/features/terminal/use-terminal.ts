@@ -13,6 +13,7 @@ import {
   planCommand,
   type TerminalLine,
   type TerminalMode,
+  type RitualStage,
 } from './model'
 import { completeSuggestion, moveSuggestion } from './suggestions'
 import { createTtyBuffer, reduceTtyBuffer, type TtyAction } from './tty'
@@ -30,7 +31,7 @@ export interface TerminalKeyEvent {
 export function useTerminalController() {
   const {
     graves, setGraves, selectedGrave, agentLinkRequest,
-    sessionId, setSessionId, setRitualStage,
+    sessionId, setSessionId, ritualStage, setRitualStage,
   } = useStore()
   const suggestions = useSuggestions(graves)
   const [lines, setLines] = useState<TerminalLine[]>(INITIAL_LINES)
@@ -162,6 +163,47 @@ export function useTerminalController() {
     else if (intent.type === 'not-command') append({ text: 'Not a command. Type / for suggestions.', type: 'system' })
   }, [append, burial, busy, chat, editTty, execute, mode, selectedGrave, suggestions])
 
+  const activateRitualTab = useCallback(async (stage: RitualStage) => {
+    if (busy || (stage === ritualStage && panelOpen)) return
+
+    if (stage === 'arrive') {
+      chat.cancel()
+      stopRequiem()
+      setMode('cmd')
+      setPanelOpen(true)
+      setRitualStage('arrive')
+      append({ text: 'Memorial overview ready.', type: 'system' })
+      return
+    }
+    if (stage === 'bury') {
+      await execute('/bury')
+      return
+    }
+    if (stage === 'summon') {
+      setPanelOpen(true)
+      setRitualStage('summon')
+      if (!selectedGrave) {
+        setMode('cmd')
+        append({ text: 'Select an Agent in the world to open a channel.', type: 'system' })
+        return
+      }
+      if (mode !== 'chat') append({ text: `Channel restored: ${selectedGrave.name}.`, type: 'system' })
+      setMode('chat')
+      return
+    }
+    if (stage === 'dream') {
+      setPanelOpen(true)
+      setRitualStage('dream')
+      if (!selectedGrave) {
+        append({ text: 'Select an Agent before opening its dreams.', type: 'error' })
+        return
+      }
+      await execute(`/dreams ${selectedGrave.id}`)
+      return
+    }
+    await execute('/quit')
+  }, [append, busy, chat, execute, mode, panelOpen, ritualStage, selectedGrave, setRitualStage])
+
   const applySuggestion = useCallback(() => {
     const suggestion = suggestions.suggestions[suggestions.selected]
     if (!suggestion) return false
@@ -173,6 +215,20 @@ export function useTerminalController() {
   const onKeyDown = useCallback((event: TerminalKeyEvent) => {
     const control = event.ctrlKey || event.metaKey
     const lower = event.key.toLowerCase()
+
+    if (event.altKey && /^[1-5]$/.test(event.key)) {
+      event.preventDefault()
+      void activateRitualTab((['arrive', 'bury', 'summon', 'dream', 'leave'] as RitualStage[])[Number(event.key) - 1])
+      return
+    }
+    if (control && event.key === 'Tab') {
+      event.preventDefault()
+      const stages: RitualStage[] = ['arrive', 'bury', 'summon', 'dream', 'leave']
+      const current = Math.max(0, stages.indexOf(ritualStage))
+      const direction = event.shiftKey ? -1 : 1
+      void activateRitualTab(stages[(current + direction + stages.length) % stages.length])
+      return
+    }
 
     if (control) {
       if (lower === 'c') {
@@ -282,7 +338,8 @@ export function useTerminalController() {
       event.preventDefault()
       applySuggestion()
     }
-  }, [append, applySuggestion, busy, chat, editTty, mode, setRitualStage, submit, suggestions])
+  }, [activateRitualTab, append, applySuggestion, busy, chat, editTty, mode, ritualStage,
+    setRitualStage, submit, suggestions])
 
   const insertText = useCallback((text: string) => {
     if (!busy) editTty({ type: 'insert', text })
@@ -296,7 +353,7 @@ export function useTerminalController() {
     lines, input: tty.value, cursor: tty.cursor, historyDepth: tty.history.length,
     busy, speaking, mode, scrollOffset, photoRequest, panelOpen,
     selectedGrave, burialStep: burial.step, suggestions,
-    scroll, insertText, onKeyDown, applySuggestion,
+    scroll, insertText, onKeyDown, applySuggestion, activateRitualTab,
     onPhotoSelected: burial.selectPhoto,
   }
 }
