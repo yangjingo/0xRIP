@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'bun:test'
-import { COMMANDS, HELP_LINES, isCommandName, parseCommand } from '../../src/shared/commands'
+import { COMMANDS, HELP_LINES, LEGACY_COMMANDS, isCommandName, parseCommand } from '../../src/shared/commands'
 import {
+  agentRosterLines,
   classifySubmission,
   commandTransition,
   planCommand,
@@ -20,8 +21,9 @@ const satoshi: Grave = {
 describe('terminal command contract', () => {
   test('preserves the complete public command inventory', () => {
     expect(COMMANDS.map(({ cmd }) => cmd)).toEqual([
-      '/bury', '/dream', '/dreams', '/list', '/help', '/clear', '/quit',
+      '/help', '/agents', '/talk', '/collab', '/bury', '/list', '/clear', '/quit',
     ])
+    expect(LEGACY_COMMANDS.map(({ cmd }) => cmd)).toEqual(['/dream', '/dreams'])
   })
 
   test('normalizes command names while preserving arguments', () => {
@@ -33,12 +35,18 @@ describe('terminal command contract', () => {
   })
 
   test('help is generated from the same inventory', () => {
-    expect(HELP_LINES).toHaveLength(COMMANDS.length + 1)
+    expect(HELP_LINES[0]).toContain('click a primary Agent')
+    expect(HELP_LINES).toContain('[ AGENT EXCHANGE ]')
+    expect(HELP_LINES).toContain('[ WORLD ]')
+    expect(HELP_LINES).toContain('[ TERMINAL ]')
     for (const command of COMMANDS) expect(HELP_LINES.join('\n')).toContain(command.usage)
   })
 
   test('dispatches every public command and rejects unknown verbs', () => {
     for (const { cmd } of COMMANDS) {
+      expect(planCommand(`${cmd} argument`)).toMatchObject({ type: 'known', command: cmd })
+    }
+    for (const { cmd } of LEGACY_COMMANDS) {
       expect(planCommand(`${cmd} argument`)).toMatchObject({ type: 'known', command: cmd })
     }
     expect(planCommand('/resurrect')).toEqual({
@@ -51,6 +59,9 @@ describe('terminal command contract', () => {
     expect(classifySubmission('bury', '/quit', true)).toEqual({ type: 'burial', response: '/quit' })
     expect(classifySubmission('chat', 'hello', true)).toEqual({ type: 'chat', message: 'hello' })
     expect(classifySubmission('chat', '/quit', true)).toEqual({ type: 'command', raw: '/quit' })
+    expect(classifySubmission('chat', '/collab @boss plan it', true)).toEqual({
+      type: 'command', raw: '/collab @boss plan it',
+    })
     expect(classifySubmission('chat', 'hello', false)).toEqual({ type: 'missing-grave' })
   })
 
@@ -59,12 +70,21 @@ describe('terminal command contract', () => {
   })
 
   test('filters, navigates, and completes command and grave suggestions', () => {
-    expect(findSuggestions('/dr', [satoshi]).map(({ cmd }) => cmd)).toEqual(['/dream', '/dreams'])
-    const grave = findSuggestions('/dream sat', [satoshi])[0]
-    expect(grave).toEqual({ cmd: '0xDEADBEEF', desc: 'Satoshi', usage: '/dream 0xDEADBEEF' })
-    expect(completeSuggestion(grave)).toBe('/dream 0xDEADBEEF ')
+    expect(findSuggestions('/dr', [satoshi])).toEqual([])
+    expect(findSuggestions('/co', [satoshi]).map(({ cmd }) => cmd)).toEqual(['/collab'])
+    const grave = findSuggestions('/talk sat', [satoshi])[0]
+    expect(grave).toEqual({ cmd: '@0xdeadbeef', desc: 'Satoshi', usage: '/talk @0xdeadbeef' })
+    expect(completeSuggestion(grave)).toBe('/talk @0xdeadbeef ')
     expect(moveSuggestion(0, 'down', 2)).toBe(1)
     expect(moveSuggestion(1, 'down', 2)).toBe(1)
     expect(moveSuggestion(1, 'up', 2)).toBe(0)
+  })
+
+  test('shows stable Agent handles separately from the detailed world list', () => {
+    const role = { ...satoshi, skillType: 'immortal' }
+    expect(agentRosterLines([role]).map(({ text }) => text)).toEqual([
+      'AGENT HANDLES // click one to establish the primary link',
+      '  @immortal  Satoshi  [0xDEADBEEF]',
+    ])
   })
 })

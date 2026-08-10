@@ -36,6 +36,9 @@ interface WebGLDebugState {
   experience: 'isometric-memorial'
   memoryIngressState: string
   memoryRitualId?: number
+  cameraAzimuth: number
+  cameraZoom: number
+  cameraAligned: boolean
 }
 
 declare global {
@@ -220,6 +223,41 @@ async function checkViewport(browser: Browser, viewport: typeof viewports[number
   await capture(page, 'arrival', viewport.name)
   mark('arrival')
 
+  const initialAzimuth = state.cameraAzimuth
+  expect(initialAzimuth).toBeCloseTo(45, 0)
+  expect(state.cameraZoom).toBeCloseTo(1, 1)
+  expect(state.cameraAligned).toBe(true)
+  const drag = viewport.width >= 1000
+    ? { from: { x: 1100, y: 360 }, to: { x: 800, y: 360 } }
+    : { from: { x: 330, y: 270 }, to: { x: 140, y: 270 } }
+  await page.mouse.move(drag.from.x, drag.from.y)
+  await page.mouse.down()
+  await page.mouse.move(drag.to.x, drag.to.y, { steps: 12 })
+  await page.mouse.up()
+  state = await waitForState(page, (current) => {
+    const turn = Math.abs(((current.cameraAzimuth - initialAzimuth + 540) % 360) - 180)
+    return turn > 20
+  })
+  expect(state.cameraZoom).toBeCloseTo(1, 1)
+  await capture(page, 'camera-rotated', viewport.name)
+  mark('camera-rotated')
+
+  await page.mouse.wheel(0, -700)
+  state = await waitForState(page, (current) => current.cameraZoom > 1.2)
+  await capture(page, 'camera-zoomed', viewport.name)
+  mark('camera-zoomed')
+
+  await page.keyboard.press('r')
+  state = await waitForState(page, (current) => (
+    Math.abs(current.cameraAzimuth - 45) < 1
+    && Math.abs(current.cameraZoom - 1) < 0.05
+    && current.cameraAligned
+  ))
+  expect(state.panelOpen).toBe(false)
+  // Camera frames intentionally advance local NPC patrols; reload the deterministic
+  // encounter before coordinate-based selection assertions below.
+  await preparePage(page)
+
   await typeCommand(page, '/hep')
   await page.keyboard.press('ArrowLeft')
   await page.keyboard.type('l')
@@ -242,16 +280,21 @@ async function checkViewport(browser: Browser, viewport: typeof viewports[number
   await page.keyboard.press('Control+C')
   await waitForState(page, (current) => current.input === '')
 
-  await typeCommand(page, '/dr')
+  await typeCommand(page, '/co')
   state = await waitForState(page, (current) => current.suggestionsVisible)
   expect(state.panelOpen).toBe(true)
   expect(state.suggestionsVisible).toBe(true)
-  await page.keyboard.press('ArrowDown')
-  await waitForState(page, (current) => current.selectedSuggestion === 1)
   await page.keyboard.press('Tab')
-  state = await waitForState(page, (current) => current.input === '/dreams ')
-  expect(state.input).toBe('/dreams ')
+  state = await waitForState(page, (current) => current.input === '/collab ')
+  expect(state.input).toBe('/collab ')
+  await page.keyboard.type('@bo')
+  await waitForState(page, (current) => current.suggestionsVisible)
+  await page.keyboard.press('Tab')
+  state = await waitForState(page, (current) => current.input === '/collab @boss ')
+  expect(state.input).toBe('/collab @boss ')
   await clearInput(page)
+  await page.keyboard.press('Control+L')
+  await waitForState(page, (current) => current.lines.length === 0)
 
   await runCommand(page, '/help')
   state = await waitForState(page, (current) => current.lines.some((line) => line.includes('/bury')))
@@ -264,7 +307,7 @@ async function checkViewport(browser: Browser, viewport: typeof viewports[number
   mark('commands')
 
   await page.mouse.click(
-    viewport.width >= 1000 ? 540 : 110,
+    viewport.width >= 1000 ? 564 : 110,
     viewport.width >= 1000 ? 485 : 490,
   )
   state = await waitForState(page, (current) => (
@@ -293,6 +336,17 @@ async function checkViewport(browser: Browser, viewport: typeof viewports[number
   await waitForState(page, (current) => current.terminalSize === 'expanded')
   await page.keyboard.press('Escape')
   await waitForState(page, (current) => current.terminalSize === 'docked')
+
+  await runCommand(page, '/collab @boss Design one memory-aware world event')
+  state = await waitForState(page, (current) => (
+    current.lines.some((line) => line.includes('COLLAB LINK // @immortal <-> @boss'))
+    && current.lines.some((line) => line.includes('@boss Boss / 老板>') && line.includes(GHOST_REPLY))
+    && current.lines.filter((line) => line.includes('@immortal Satoshi>')).length === 2
+  ))
+  await capture(page, 'collaboration', viewport.name)
+  mark('collaboration')
+  await page.keyboard.press('Control+L')
+  await waitForState(page, (current) => current.lines.length === 0)
 
   await page.evaluate(() => { window.__RIP_VISUAL_TEST__!.freezePhotoMemory = true })
   await page.evaluate(async () => {
@@ -417,7 +471,7 @@ async function main() {
     webUrl = `http://127.0.0.1:${address.port}`
     browser = await chromium.launch({ headless: true })
     for (const viewport of viewports) await checkViewport(browser, viewport)
-    console.log(`visual checks passed: 10 WebGL ritual states × ${viewports.length} TypeScript Playwright viewport(s)`)
+    console.log(`visual checks passed: 13 WebGL ritual states × ${viewports.length} TypeScript Playwright viewport(s)`)
   } finally {
     if (browser) await Promise.race([browser.close(), new Promise((resolve) => setTimeout(resolve, 5_000))])
     if (vite) await Promise.race([vite.close(), new Promise((resolve) => setTimeout(resolve, 5_000))])

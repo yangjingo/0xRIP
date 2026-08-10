@@ -5,6 +5,7 @@ Updated 2026-08-09. Product priority is the intersection of a spatial 3D world a
 ## Delivered foundation
 
 - One Three.js/WebGL surface with an authored impossible memorial, spatial Agent NPCs, selection, atmosphere, and CanvasTexture interaction.
+- Controlled orthographic inspection with bounded rotate/zoom, cursor-focused detail viewing, authored isometric `ALIGN` snaps, and terminal-safe camera locking.
 - Bun API with typed transport, SSE chat, PostgreSQL-compatible persistence, and restart verification on the free demo branch.
 - One bounded Pi Agent architecture with a replaceable text-model provider.
 - Short-term session episodes, promoted long-term episodes, and versioned semantic memory through `evolve_memory`.
@@ -21,7 +22,7 @@ Updated 2026-08-09. Product priority is the intersection of a spatial 3D world a
 
 ## Next: grow the world into an open system
 
-1. Add controllable navigation and spatial boundaries beyond the fixed memorial frame.
+1. Add avatar/world navigation and spatial boundaries beyond the current inspectable memorial region.
 2. Partition the world into loadable regions with stable identity placement.
 3. Define provider-neutral world events and Agent perception inputs.
 4. Let Agents form spatial routines without creating a second inference runtime per NPC.

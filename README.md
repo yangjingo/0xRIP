@@ -43,6 +43,8 @@ Run `bun run check` before submitting changes. Run `bun run test:visual` for Web
 
 The visible application is one WebGL canvas. React Three Fiber composes the world, Agent NPCs, spatial selection, atmosphere, and a CanvasTexture command surface. The current authored memorial is the first world region; world traversal, regions, and spatial Agent activity are the next system layer.
 
+The orthographic world camera is deliberately controllable: drag to rotate, use the wheel or a two-finger pinch to inspect local geometry, and press `R` or choose `RESET VIEW` to return to the authored view. Four isometric headings snap into `ALIGN` states where bridges and stairs form intentional screen-space connections; rotating away exposes their real depth separation. Polar angle and zoom are bounded so the monument remains readable rather than becoming an unconstrained orbit demo.
+
 ### 2. One continuously evolving Agent system
 
 The server runs one Pi Agent architecture for every selected Role identity. It assembles that Role's bundled Skill, profile, recent conversation, episodic memory, and versioned semantic memory. The Agent can call `evolve_memory` to create or revise a durable understanding; reusing a semantic key increments its version instead of creating disconnected duplicates.
@@ -62,16 +64,23 @@ Every directory under `src/role/` contains one bundled `SKILL.md`. Startup idemp
 
 The first frame has no open dialog: only a quiet bottom shortcut remains over the world. Click an Agent to open its bottom terminal channel, or begin typing `/` to open the separate system console and discover commands.
 
+When the terminal is closed, drag the world to rotate it and use the wheel or pinch gesture to zoom toward a detail. The HUD reports `VIEW`, `ZOOM`, and `ALIGN/FREE`. Opening the terminal locks the camera so ordinary TTY selection and scrolling never move the world behind it.
+
 | Command | Action |
 | --- | --- |
+| `/agents` | Show stable handles for Agents in the current world region |
+| `/talk @agent <topic>` | Let the linked Agent hold a bounded dialogue with one peer |
+| `/collab @agent <task>` | Let the linked Agent and one peer propose, critique, and synthesize |
 | `/bury` | Create a durable identity and NPC |
-| `/list` | List durable identities |
-| `/help`, `/clear` | Discover commands or clear output |
+| `/list` | Inspect durable world identities |
+| `/help`, `/clear` | Discover the command map or clear output |
 | `/quit` | Close the current channel |
 
 Legacy media and dream HTTP routes remain temporarily for wire compatibility, but no media provider is configured and valid generation requests return `503`. They are not part of the current product core.
 
-Conversation has no slash-command shortcut: click an Agent in the world to open its bottom channel, then type a message. `/quit` closes that channel and hides the panel again. Typing `/` while no channel is open reveals a system-command console; it never starts an Agent conversation.
+Direct conversation still has no slash-command shortcut: click a primary Agent in the world to open its bottom channel, then type a message. Once that spatial link exists, `/talk` can invite one peer into a bounded three-turn dialogue and `/collab` can run proposal, critique, and synthesis around one task. Both flows are user-started, stream through the same Pi runtime, can be interrupted with `Ctrl+C`, and do not create autonomous background Agents. `/quit` closes the channel and hides the panel again. Typing `/` while no channel is open reveals the system console but cannot start an Agent exchange.
+
+Legacy `/dream` and `/dreams` parsing remains only for temporary wire compatibility; those commands are hidden from `/help` and completion because generated media is not part of the current product core.
 
 The CanvasTexture console uses canonical TTY-style line editing rather than end-only text entry:
 

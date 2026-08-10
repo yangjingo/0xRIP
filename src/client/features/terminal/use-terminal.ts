@@ -8,6 +8,7 @@ import { useSummonRitual } from '../summon/use-summon'
 import {
   classifySubmission,
   commandTransition,
+  agentRosterLines,
   graveListLines,
   INITIAL_LINES,
   planCommand,
@@ -16,6 +17,7 @@ import {
   type RitualStage,
   type TerminalSize,
 } from './model'
+import { resolveAgentSelector } from '../summon/collaboration'
 import { completeSuggestion, moveSuggestion } from './suggestions'
 import { createTtyBuffer, reduceTtyBuffer, type TtyAction } from './tty'
 import { useSuggestions } from './use-suggestions'
@@ -102,11 +104,44 @@ export function useTerminalController() {
 
     switch (plan.command) {
       case '/help':
+        setTerminalSize('expanded')
         append(...HELP_LINES.map((text) => ({ text, type: 'system' as const })))
         return
+      case '/agents':
+        setTerminalSize('expanded')
+        append(...agentRosterLines(graves))
+        return
       case '/list':
+        setTerminalSize('expanded')
         append(...graveListLines(graves))
         return
+      case '/talk':
+      case '/collab': {
+        const [selector, ...subjectParts] = plan.args
+        const subject = subjectParts.join(' ').trim()
+        if (mode !== 'chat' || !panelOpen || !selectedGrave) {
+          append({ text: 'Click a primary Agent in the world before starting an exchange.', type: 'error' })
+          return
+        }
+        if (!selector || !subject) {
+          append({
+            text: `Usage: ${plan.command} @agent <${plan.command === '/collab' ? 'task' : 'topic'}>`,
+            type: 'error',
+          })
+          return
+        }
+        const peer = resolveAgentSelector(graves, selector)
+        if (!peer) {
+          append({ text: `Agent not found or ambiguous: ${selector}. Use /agents.`, type: 'error' })
+          return
+        }
+        if (peer.id === selectedGrave.id) {
+          append({ text: 'Choose a different Agent as the peer.', type: 'error' })
+          return
+        }
+        await chat.exchange(plan.command === '/collab' ? 'collab' : 'talk', selectedGrave, peer, subject)
+        return
+      }
       case '/bury':
         setPanelOpen(true)
         setMode(commandTransition('/bury').mode ?? 'bury')
@@ -134,6 +169,7 @@ export function useTerminalController() {
       case '/clear':
         setLines([])
         setPanelOpen(false)
+        setTerminalSize('docked')
         return
       case '/quit':
         {
@@ -146,7 +182,7 @@ export function useTerminalController() {
         return
         }
     }
-  }, [append, burial, dreams, graves, setRitualStage])
+  }, [append, burial, chat, dreams, graves, mode, panelOpen, selectedGrave, setRitualStage])
 
   const submit = useCallback(async () => {
     if (busy) return
@@ -232,6 +268,11 @@ export function useTerminalController() {
     if (event.altKey && event.key === 'Enter') {
       event.preventDefault()
       cycleTerminalSize()
+      return
+    }
+    if (event.key === 'Escape' && suggestions.visible) {
+      event.preventDefault()
+      suggestions.dismiss()
       return
     }
     if (event.key === 'Escape' && terminalSize !== 'docked') {
@@ -355,8 +396,6 @@ export function useTerminalController() {
     } else if (event.key === 'Delete') {
       event.preventDefault()
       editTty({ type: 'delete' })
-    } else if (event.key === 'Escape') {
-      suggestions.dismiss()
     } else if (event.key === 'Tab') {
       event.preventDefault()
       applySuggestion()

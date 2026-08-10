@@ -3,6 +3,11 @@ import type { Grave } from '../../../shared/contracts'
 import { summonApi } from '../../api/client'
 import { playEnter, speak, startAmbient, stopAmbient } from '../../hooks/sound'
 import type { TerminalLine, TerminalMode } from '../terminal/model'
+import {
+  agentHandle,
+  buildAgentExchangePrompt,
+  type AgentExchangeMode,
+} from './collaboration'
 
 interface SummonRitualOptions {
   mode: TerminalMode
@@ -29,11 +34,32 @@ export function useSummonRitual(options: SummonRitualOptions) {
     return () => stopAmbient()
   }, [mode])
 
-  const send = useCallback(async (grave: Grave, message: string) => {
+  const openRequest = useCallback(() => {
     const controller = new AbortController()
     activeRequest.current?.abort()
     activeRequest.current = controller
     setBusy(true)
+    return controller
+  }, [setBusy])
+
+  const streamTurn = useCallback(async (
+    controller: AbortController,
+    grave: Grave,
+    activeSession: string,
+    message: string,
+  ) => {
+    const label = `${agentHandle(grave)} ${grave.name}`
+    let reply = ''
+    append({ text: `${label}> `, type: 'ghost' })
+    await summonApi.streamChat(grave.id, { message, session_id: activeSession }, (delta) => {
+      reply += delta
+      replaceLast({ text: `${label}> ${reply}`, type: 'ghost' })
+    }, controller.signal)
+    return reply
+  }, [append, replaceLast])
+
+  const send = useCallback(async (grave: Grave, message: string) => {
+    const controller = openRequest()
     playEnter()
     append(
       { text: `You: ${message}`, type: 'input' },
@@ -60,9 +86,69 @@ export function useSummonRitual(options: SummonRitualOptions) {
       if (activeRequest.current === controller) activeRequest.current = null
       setBusy(false)
     }
-  }, [append, replaceLast, selectedGrave?.id, sessionId, setBusy, setSessionId, setSpeaking])
+  }, [append, openRequest, replaceLast, selectedGrave?.id, sessionId, setBusy, setSessionId, setSpeaking])
+
+  const exchange = useCallback(async (
+    exchangeMode: AgentExchangeMode,
+    primary: Grave,
+    peer: Grave,
+    subject: string,
+  ) => {
+    const controller = openRequest()
+    playEnter()
+    append(
+      {
+        text: `${exchangeMode === 'collab' ? 'COLLAB' : 'DIALOGUE'} LINK // ${agentHandle(primary)} <-> ${agentHandle(peer)}`,
+        type: 'system',
+      },
+      { text: subject, type: 'input' },
+    )
+
+    try {
+      let primarySession = selectedGrave?.id === primary.id ? sessionId : null
+      if (!primarySession) {
+        primarySession = (await summonApi.createSession(primary.id)).session_id
+        if (selectedGrave?.id === primary.id) setSessionId(primarySession)
+      }
+      const peerSession = (await summonApi.createSession(peer.id)).session_id
+      const opening = await streamTurn(
+        controller,
+        primary,
+        primarySession,
+        buildAgentExchangePrompt(exchangeMode, 'open', primary, peer, subject),
+      )
+      const response = await streamTurn(
+        controller,
+        peer,
+        peerSession,
+        buildAgentExchangePrompt(exchangeMode, 'respond', peer, primary, subject, opening),
+      )
+      const synthesis = await streamTurn(
+        controller,
+        primary,
+        primarySession,
+        buildAgentExchangePrompt(
+          exchangeMode,
+          'synthesize',
+          primary,
+          peer,
+          subject,
+          `${primary.name}: ${opening}\n${peer.name}: ${response}`,
+        ),
+      )
+      if (synthesis) speak(synthesis, primary.voiceId, setSpeaking)
+    } catch {
+      replaceLast(controller.signal.aborted
+        ? { text: '^C  Agent exchange interrupted', type: 'system' }
+        : { text: 'COLLAB SIGNAL LOST.', type: 'error' })
+    } finally {
+      if (activeRequest.current === controller) activeRequest.current = null
+      setBusy(false)
+    }
+  }, [append, openRequest, replaceLast, selectedGrave?.id, sessionId, setBusy, setSessionId,
+    setSpeaking, streamTurn])
 
   const cancel = useCallback(() => activeRequest.current?.abort(), [])
 
-  return { send, cancel }
+  return { send, exchange, cancel }
 }
