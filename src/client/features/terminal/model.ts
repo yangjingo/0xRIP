@@ -3,6 +3,7 @@ import { isCommandName, parseCommand, type CommandName } from '../../../shared/c
 
 export type TerminalMode = 'cmd' | 'bury' | 'chat'
 export type RitualStage = 'arrive' | 'bury' | 'summon' | 'dream' | 'leave'
+export type TerminalSize = 'docked' | 'expanded' | 'fullscreen'
 export type TerminalLineType = 'output' | 'input' | 'ghost' | 'error' | 'system'
 export interface TerminalLine { text: string; type: TerminalLineType }
 

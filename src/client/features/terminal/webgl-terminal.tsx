@@ -9,6 +9,7 @@ import { terminalChrome } from './model'
 import {
   renderTerminalTexture,
   terminalRitualTabAt,
+  terminalSizeControlAt,
   terminalTextureMetrics,
   type TerminalTextureState,
 } from './terminal-texture'
@@ -28,6 +29,7 @@ declare global {
       selectedSuggestion: number
       agentCount: number
       panelOpen: boolean
+      terminalSize: string
       cursor: number
       historyDepth: number
       keyStrike: number
@@ -84,7 +86,7 @@ export function WebGLTerminal() {
     speaking: terminal.speaking,
     scrollOffset: terminal.scrollOffset,
     header: chrome.header,
-    hint: `${chrome.hint}  ALT+1..5 TABS`,
+    hint: `${chrome.hint}  ALT+1..5 TABS  ALT+ENTER SIZE`,
     prompt: chrome.prompt,
     selectedGraveId: terminal.selectedGrave?.id,
     selectedGraveName: terminal.selectedGrave?.name,
@@ -98,6 +100,7 @@ export function WebGLTerminal() {
     selectedSuggestion: terminal.suggestions.selected,
     suggestionsVisible: terminal.suggestions.visible,
     panelOpen: terminal.panelOpen,
+    terminalSize: terminal.terminalSize,
     cursor: terminal.cursor,
     historyDepth: terminal.historyDepth,
     keyStrike: keyStrike.current,
@@ -111,7 +114,8 @@ export function WebGLTerminal() {
     texture.needsUpdate = true
     invalidate()
   }, [canvas, texture, terminal.lines, terminal.input, terminal.busy, terminal.speaking,
-    terminal.scrollOffset, terminal.mode, terminal.panelOpen, terminal.cursor, terminal.historyDepth,
+    terminal.scrollOffset, terminal.mode, terminal.panelOpen, terminal.terminalSize,
+    terminal.cursor, terminal.historyDepth,
     terminal.burialStep, terminal.selectedGrave?.id,
     terminal.suggestions.suggestions, terminal.suggestions.selected, terminal.suggestions.visible,
     connectionStatus, graves.length, ritualStage, memoryIngress.state, memoryIngress.fileName, invalidate])
@@ -195,25 +199,38 @@ export function WebGLTerminal() {
       const logicalHeight = Number(canvas.dataset.logicalHeight)
       const x = ((event.clientX - bounds.left) / bounds.width) * logicalWidth
       const y = ((event.clientY - bounds.top) / bounds.height) * logicalHeight
-      return terminalRitualTabAt(
+      const stage = terminalRitualTabAt(
         logicalWidth,
         logicalHeight,
         terminal.mode,
         terminal.panelOpen,
+        terminal.terminalSize,
         x,
         y,
       )
+      const size = terminalSizeControlAt(
+        logicalWidth,
+        logicalHeight,
+        terminal.mode,
+        terminal.panelOpen,
+        terminal.terminalSize,
+        x,
+        y,
+      )
+      return { stage, size }
     }
     const onPointerDown = (event: PointerEvent) => {
-      const stage = hitTest(event)
-      if (!stage) return
+      const target = hitTest(event)
+      if (!target.stage && !target.size) return
       event.preventDefault()
       event.stopImmediatePropagation()
       canvasElement.focus()
-      void terminal.activateRitualTab(stage)
+      if (target.size) terminal.activateTerminalSize(target.size)
+      else if (target.stage) void terminal.activateRitualTab(target.stage)
     }
     const onPointerMove = (event: PointerEvent) => {
-      if (hitTest(event)) canvasElement.style.cursor = 'pointer'
+      const target = hitTest(event)
+      if (target.stage || target.size) canvasElement.style.cursor = 'pointer'
       else if (canvasElement.style.cursor === 'pointer') canvasElement.style.cursor = 'default'
     }
     const onPointerLeave = () => { canvasElement.style.cursor = 'default' }
@@ -226,7 +243,8 @@ export function WebGLTerminal() {
       canvasElement.removeEventListener('pointermove', onPointerMove)
       canvasElement.removeEventListener('pointerleave', onPointerLeave)
     }
-  }, [canvas, canvasElement, terminal.activateRitualTab, terminal.mode, terminal.panelOpen])
+  }, [canvas, canvasElement, terminal.activateRitualTab, terminal.activateTerminalSize,
+    terminal.mode, terminal.panelOpen, terminal.terminalSize])
 
   useEffect(() => {
     if (!terminal.photoRequest || terminal.photoRequest === lastPhotoRequest.current) return
@@ -254,6 +272,7 @@ export function WebGLTerminal() {
       selectedSuggestion: terminal.suggestions.selected,
       agentCount: graves.length,
       panelOpen: terminal.panelOpen,
+      terminalSize: terminal.terminalSize,
       cursor: terminal.cursor,
       historyDepth: terminal.historyDepth,
       keyStrike: keyStrike.current,
@@ -264,7 +283,8 @@ export function WebGLTerminal() {
     return () => { delete window.__RIP_WEBGL__ }
   }, [connectionStatus, graves.length, ritualStage, memoryIngress.state, memoryRitual?.id,
     terminal.input, terminal.lines, terminal.mode,
-    terminal.selectedGrave?.id, terminal.speaking, terminal.panelOpen, terminal.cursor,
+    terminal.selectedGrave?.id, terminal.speaking, terminal.panelOpen, terminal.terminalSize,
+    terminal.cursor,
     terminal.historyDepth, terminal.suggestions.selected,
     terminal.suggestions.visible])
 
