@@ -1,6 +1,6 @@
 import { Hud, OrthographicCamera } from '@react-three/drei'
 import { useFrame, useThree } from '@react-three/fiber'
-import { useEffect, useMemo, useRef } from 'react'
+import { useCallback, useEffect, useMemo, useRef } from 'react'
 import * as THREE from 'three'
 import { BURIAL_STEPS } from '../burial/model'
 import { playKeyStrike, type KeyStrikeKind } from '../../hooks/sound'
@@ -15,6 +15,7 @@ import {
   type TerminalTextureState,
 } from './terminal-texture'
 import { useTerminalController } from './use-terminal'
+import { terminalAnimationInterval } from './terminal-performance'
 
 declare global {
   interface Window {
@@ -40,6 +41,7 @@ declare global {
       experience: 'isometric-memorial'
       memoryIngressState: string
       memoryRitualId?: number
+      terminalPaints: number
     }
   }
 }
@@ -79,6 +81,12 @@ export function WebGLTerminal() {
   const keyStrike = useRef(0)
   const lastStrikeAt = useRef(-Infinity)
   const worldShortcutArmed = useRef(true)
+  const paintRequest = useRef<number | null>(null)
+  const terminalPaints = useRef(0)
+  const terminalMesh = useRef<THREE.Mesh>(null)
+  const terminalMaterial = useRef<THREE.MeshBasicMaterial>(null)
+  const terminalRef = useRef(terminal)
+  terminalRef.current = terminal
 
   const chrome = terminalChrome(
     terminal.mode,
@@ -120,17 +128,36 @@ export function WebGLTerminal() {
   const renderStateRef = useRef(renderState)
   renderStateRef.current = renderState
 
-  useEffect(() => {
-    renderTerminalTexture(canvas, renderState, performance.now() / 1000)
+  const paintNow = useCallback((elapsed: number) => {
+    renderTerminalTexture(canvas, renderStateRef.current, elapsed)
+    terminalPaints.current += 1
+    if (window.__RIP_WEBGL__) window.__RIP_WEBGL__.terminalPaints = terminalPaints.current
     texture.needsUpdate = true
     invalidate()
-  }, [canvas, texture, terminal.lines, terminal.input, terminal.busy, terminal.speaking,
+  }, [canvas, invalidate, texture])
+
+  const requestPaint = useCallback(() => {
+    if (paintRequest.current !== null) return
+    paintRequest.current = window.requestAnimationFrame((timestamp) => {
+      paintRequest.current = null
+      paintNow(timestamp / 1000)
+    })
+  }, [paintNow])
+
+  useEffect(() => {
+    requestPaint()
+  }, [requestPaint, terminal.lines, terminal.input, terminal.busy, terminal.speaking,
     terminal.scrollOffset, terminal.mode, terminal.panelOpen, terminal.terminalSize,
     terminal.cursor, terminal.historyDepth,
     terminal.burialStep, terminal.selectedGrave?.id,
     terminal.suggestions.suggestions, terminal.suggestions.selected, terminal.suggestions.visible,
     connectionStatus, graves.length, ritualStage, memoryIngress.state, memoryIngress.fileName,
-    worldView.azimuth, worldView.zoom, worldView.aligned, invalidate])
+    worldView.azimuth, worldView.zoom, worldView.aligned])
+
+  useEffect(() => () => {
+    if (paintRequest.current !== null) window.cancelAnimationFrame(paintRequest.current)
+    paintRequest.current = null
+  }, [canvas, texture])
 
   useEffect(() => {
     setTerminalOpen(terminal.panelOpen)
@@ -143,15 +170,26 @@ export function WebGLTerminal() {
 
   useFrame(({ clock }) => {
     const keyImpact = Math.max(0, 1 - (performance.now() - lastStrikeAt.current) / 90)
-    renderStateRef.current.keyImpact = keyImpact
     renderStateRef.current.keyStrike = keyStrike.current
-    const interval = keyImpact > 0 ? 0.016 : terminal.busy || terminal.speaking ? 0.12 : 0.5
+    const mesh = terminalMesh.current
+    const material = terminalMaterial.current
+    if (mesh) {
+      const direction = keyStrike.current % 2 === 0 ? 1 : -1
+      mesh.position.x = direction * keyImpact * 0.0014
+      mesh.position.y = -keyImpact * 0.0022
+    }
+    if (material) {
+      material.color.setRGB(1, 1 - keyImpact * 0.035, 1 - keyImpact * 0.05)
+    }
+    if (keyImpact > 0) invalidate()
+
+    const state = renderStateRef.current
+    const interval = terminalAnimationInterval(state.panelOpen, state.busy, state.speaking)
+    if (interval === null || paintRequest.current !== null) return
     const frame = Math.floor(clock.elapsedTime / interval)
     if (frame === lastAnimatedFrame.current) return
     lastAnimatedFrame.current = frame
-    renderTerminalTexture(canvas, renderStateRef.current, clock.elapsedTime)
-    texture.needsUpdate = true
-    if (keyImpact > 0) invalidate()
+    paintNow(clock.elapsedTime)
   })
 
   useEffect(() => {
@@ -159,11 +197,11 @@ export function WebGLTerminal() {
       keyStrike.current += 1
       lastStrikeAt.current = performance.now()
       renderStateRef.current.keyStrike = keyStrike.current
-      renderStateRef.current.keyImpact = 1
       playKeyStrike(kind)
       invalidate()
     }
     const onKeyDown = (event: KeyboardEvent) => {
+      const terminal = terminalRef.current
       if (event.isComposing) return
       if (worldShortcutArmed.current && !event.ctrlKey && !event.metaKey && !event.altKey
         && event.key.toLowerCase() === 'r') {
@@ -197,6 +235,7 @@ export function WebGLTerminal() {
       }
     }
     const onPaste = (event: ClipboardEvent) => {
+      const terminal = terminalRef.current
       const text = event.clipboardData?.getData('text')
       if (!text) return
       event.preventDefault()
@@ -204,11 +243,13 @@ export function WebGLTerminal() {
       strike('control')
     }
     const onCompositionEnd = (event: CompositionEvent) => {
+      const terminal = terminalRef.current
       if (!event.data) return
       terminal.insertText(event.data)
       strike('key')
     }
     const onWheel = (event: WheelEvent) => {
+      const terminal = terminalRef.current
       if (terminal.panelOpen) terminal.scroll(event.deltaY < 0 ? 3 : -3)
     }
     window.addEventListener('keydown', onKeyDown)
@@ -221,7 +262,7 @@ export function WebGLTerminal() {
       window.removeEventListener('compositionend', onCompositionEnd)
       window.removeEventListener('wheel', onWheel)
     }
-  }, [invalidate, terminal])
+  }, [invalidate])
 
   useEffect(() => {
     const hitTest = (event: PointerEvent) => {
@@ -319,6 +360,7 @@ export function WebGLTerminal() {
       experience: 'isometric-memorial',
       memoryIngressState: memoryIngress.state,
       memoryRitualId: memoryRitual?.id,
+      terminalPaints: terminalPaints.current,
     }
     return () => { delete window.__RIP_WEBGL__ }
   }, [connectionStatus, graves.length, ritualStage, memoryIngress.state, memoryRitual?.id,
@@ -342,9 +384,9 @@ export function WebGLTerminal() {
         near={0.1}
         far={100}
       />
-      <mesh scale={[aspect * 2, 2, 1]} raycast={() => null}>
+      <mesh ref={terminalMesh} scale={[aspect * 2, 2, 1]} raycast={() => null}>
         <planeGeometry args={[1, 1]} />
-        <meshBasicMaterial map={texture} transparent depthTest={false} toneMapped={false} />
+        <meshBasicMaterial ref={terminalMaterial} map={texture} transparent depthTest={false} toneMapped={false} />
       </mesh>
     </Hud>
   )

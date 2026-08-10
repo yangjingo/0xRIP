@@ -21,6 +21,7 @@ import { resolveAgentSelector } from '../summon/collaboration'
 import { completeSuggestion, moveSuggestion } from './suggestions'
 import { createTtyBuffer, reduceTtyBuffer, type TtyAction } from './tty'
 import { useSuggestions } from './use-suggestions'
+import { boundTerminalLines } from './terminal-performance'
 
 export interface TerminalKeyEvent {
   key: string
@@ -49,11 +50,13 @@ export function useTerminalController() {
   const [terminalSize, setTerminalSize] = useState<TerminalSize>('docked')
 
   const append = useCallback((...next: TerminalLine[]) => {
-    setLines((current) => [...current, ...next])
+    setLines((current) => boundTerminalLines([...current, ...next]))
     setScrollOffset(0)
   }, [])
   const replaceLast = useCallback((line: TerminalLine) => {
-    setLines((current) => current.length ? [...current.slice(0, -1), line] : [line])
+    setLines((current) => current.length
+      ? boundTerminalLines([...current.slice(0, -1), line])
+      : [line])
   }, [])
   const finishBurial = useCallback(() => {
     setMode('cmd')
