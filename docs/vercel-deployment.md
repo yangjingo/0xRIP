@@ -17,6 +17,14 @@ Browser
 
 Do not move the current SQLite backend into a stateless Vercel Function. Render owns the writable persistent disk; Vercel only publishes the browser bundle. `VITE_API_URL` is compiled into the Vite bundle and is therefore a public origin, not a secret.
 
+The frontend deployment contract is versioned in `vercel.json`: Vercel uses Bun
+1.x with `bun install --frozen-lockfile`, builds through Vite, and publishes
+`dist`. Deep links fall back to `index.html`, while fingerprinted `/assets/*`
+files receive a one-year immutable cache. `.vercelignore` excludes server code,
+local state, tests, and documentation from the frontend upload. Its ignored
+build command also skips backend-only commits, so Render and Vercel can deploy
+independently without changing the browser/API contract.
+
 ## v0.4.0 deployment record
 
 Status on 2026-08-09: **paused before Render resource creation, waiting for the account owner to add payment information**.

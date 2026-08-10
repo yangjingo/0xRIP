@@ -125,6 +125,14 @@ The root Blueprint intentionally omits preview-environment configuration. Do not
 
 Keep the free demo isolated from the eventual Production environment. Add the Render demo origin only to Vercel Preview:
 
+The repository owns the frontend deployment contract in `vercel.json`. It pins
+Vercel to Bun 1.x and the frozen lockfile, publishes only `dist`, restores
+`index.html` for deep SPA routes, and gives fingerprinted `/assets/*` files a
+one-year immutable cache. `.vercelignore` keeps backend code, local databases,
+test artifacts, and documentation out of the frontend upload. The ignored build
+step only rebuilds when frontend/shared sources or their build inputs change;
+backend-only commits continue through Render without spending a Vercel build.
+
 ```powershell
 $apiOrigin = 'https://<exact-render-demo-origin>'
 vercel env add VITE_API_URL preview demo/free-postgres --value $apiOrigin --yes

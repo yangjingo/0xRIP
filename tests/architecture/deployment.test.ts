@@ -43,3 +43,43 @@ describe('persistent backend deployment', () => {
     expect(blueprint).toContain('healthCheckPath: /health')
   })
 })
+
+describe('Vercel frontend deployment', () => {
+  test('uses a deterministic Bun and Vite build contract', async () => {
+    const config = JSON.parse(await source('vercel.json'))
+
+    expect(config.framework).toBe('vite')
+    expect(config.bunVersion).toBe('1.x')
+    expect(config.installCommand).toBe('bun install --frozen-lockfile')
+    expect(config.buildCommand).toBe('bun run build')
+    expect(config.outputDirectory).toBe('dist')
+  })
+
+  test('serves deep SPA routes while caching fingerprinted assets immutably', async () => {
+    const config = JSON.parse(await source('vercel.json'))
+    const assetHeaders = config.headers.find(
+      (entry: { source: string }) => entry.source === '/assets/(.*)',
+    )
+
+    expect(config.rewrites).toContainEqual({
+      source: '/(.*)',
+      destination: '/index.html',
+    })
+    expect(assetHeaders.headers).toContainEqual({
+      key: 'Cache-Control',
+      value: 'public, max-age=31536000, immutable',
+    })
+  })
+
+  test('skips backend-only rebuilds and excludes server state from uploads', async () => {
+    const config = JSON.parse(await source('vercel.json'))
+    const ignored = await source('.vercelignore')
+
+    expect(config.ignoreCommand).toContain('src/client src/shared')
+    expect(config.ignoreCommand).toContain('vercel.json .vercelignore')
+    expect(config.ignoreCommand).not.toContain('src/server')
+    expect(ignored).toContain('src/server')
+    expect(ignored).toContain('.env')
+    expect(ignored).toContain('*.db')
+  })
+})
