@@ -8,6 +8,7 @@ import { useStore } from '../../store/store'
 import { terminalChrome } from './model'
 import {
   renderTerminalTexture,
+  terminalRitualTabAt,
   terminalTextureMetrics,
   type TerminalTextureState,
 } from './terminal-texture'
@@ -53,6 +54,7 @@ export function WebGLTerminal() {
   const { connectionStatus, ritualStage, graves, memoryIngress, memoryRitual } = useStore()
   const size = useThree((state) => state.size)
   const invalidate = useThree((state) => state.invalidate)
+  const canvasElement = useThree((state) => state.gl.domElement)
   const aspect = size.width / Math.max(1, size.height)
   const canvas = useMemo(() => createTextureCanvas(size.width, size.height), [size.height, size.width])
   const texture = useMemo(() => {
@@ -82,7 +84,7 @@ export function WebGLTerminal() {
     speaking: terminal.speaking,
     scrollOffset: terminal.scrollOffset,
     header: chrome.header,
-    hint: chrome.hint,
+    hint: `${chrome.hint}  ALT+1..5 TABS`,
     prompt: chrome.prompt,
     selectedGraveId: terminal.selectedGrave?.id,
     selectedGraveName: terminal.selectedGrave?.name,
@@ -185,6 +187,46 @@ export function WebGLTerminal() {
       window.removeEventListener('wheel', onWheel)
     }
   }, [invalidate, terminal])
+
+  useEffect(() => {
+    const hitTest = (event: PointerEvent) => {
+      const bounds = canvasElement.getBoundingClientRect()
+      const logicalWidth = Number(canvas.dataset.logicalWidth)
+      const logicalHeight = Number(canvas.dataset.logicalHeight)
+      const x = ((event.clientX - bounds.left) / bounds.width) * logicalWidth
+      const y = ((event.clientY - bounds.top) / bounds.height) * logicalHeight
+      return terminalRitualTabAt(
+        logicalWidth,
+        logicalHeight,
+        terminal.mode,
+        terminal.panelOpen,
+        x,
+        y,
+      )
+    }
+    const onPointerDown = (event: PointerEvent) => {
+      const stage = hitTest(event)
+      if (!stage) return
+      event.preventDefault()
+      event.stopImmediatePropagation()
+      canvasElement.focus()
+      void terminal.activateRitualTab(stage)
+    }
+    const onPointerMove = (event: PointerEvent) => {
+      if (hitTest(event)) canvasElement.style.cursor = 'pointer'
+      else if (canvasElement.style.cursor === 'pointer') canvasElement.style.cursor = 'default'
+    }
+    const onPointerLeave = () => { canvasElement.style.cursor = 'default' }
+
+    canvasElement.addEventListener('pointerdown', onPointerDown, { capture: true })
+    canvasElement.addEventListener('pointermove', onPointerMove)
+    canvasElement.addEventListener('pointerleave', onPointerLeave)
+    return () => {
+      canvasElement.removeEventListener('pointerdown', onPointerDown, { capture: true })
+      canvasElement.removeEventListener('pointermove', onPointerMove)
+      canvasElement.removeEventListener('pointerleave', onPointerLeave)
+    }
+  }, [canvas, canvasElement, terminal.activateRitualTab, terminal.mode, terminal.panelOpen])
 
   useEffect(() => {
     if (!terminal.photoRequest || terminal.photoRequest === lastPhotoRequest.current) return

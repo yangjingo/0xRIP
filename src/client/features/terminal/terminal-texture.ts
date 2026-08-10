@@ -48,6 +48,14 @@ const MIN_TEXTURE_DENSITY = 1.5
 const MAX_TEXTURE_DENSITY = 2
 const MAX_TEXTURE_SIZE = 4096
 
+export const TERMINAL_RITUAL_TABS: ReadonlyArray<{ stage: RitualStage; label: string }> = [
+  { stage: 'arrive', label: 'ARRIVE' },
+  { stage: 'bury', label: 'BURY' },
+  { stage: 'summon', label: 'SUMMON' },
+  { stage: 'dream', label: 'DREAM' },
+  { stage: 'leave', label: 'LEAVE' },
+]
+
 export interface TerminalTextureMetrics {
   logicalWidth: number
   logicalHeight: number
@@ -86,6 +94,36 @@ export function terminalTextureMetrics(
     backingWidth: Math.round(logicalWidth * pixelRatio),
     backingHeight: Math.round(logicalHeight * pixelRatio),
   }
+}
+
+export function terminalRitualTabAt(
+  width: number,
+  height: number,
+  mode: TerminalMode,
+  panelOpen: boolean,
+  x: number,
+  y: number,
+): RitualStage | null {
+  if (!panelOpen) return null
+  const portrait = height > width * 1.15
+  const unit = Math.max(1, width / (portrait ? 720 : 1280))
+  const margin = Math.round(width * (portrait ? 0.05 : 0.035))
+  const channelOpen = mode === 'chat' || mode === 'bury'
+  const terminalHeight = portrait
+    ? Math.round(height * (channelOpen ? 0.39 : 0.23))
+    : Math.round((channelOpen ? 270 : 170) * unit)
+  const terminalY = height - margin - terminalHeight
+  const channelHeaderHeight = Math.round((portrait ? 52 : 42) * unit)
+  const tabsHeight = Math.round((portrait ? 38 : 30) * unit)
+  const terminalWidth = width - margin * 2
+  const tabsY = terminalY + channelHeaderHeight
+
+  if (x < margin || x > width - margin || y < tabsY || y > tabsY + tabsHeight) return null
+  const index = Math.min(
+    TERMINAL_RITUAL_TABS.length - 1,
+    Math.floor(((x - margin) / terminalWidth) * TERMINAL_RITUAL_TABS.length),
+  )
+  return TERMINAL_RITUAL_TABS[index]?.stage ?? null
 }
 
 function monoFont(size: number, weight = 400) {
@@ -170,6 +208,52 @@ function agentState(state: TerminalTextureState) {
   if (state.ritualStage === 'dream') return 'DREAMING'
   if (state.selectedGraveId) return 'LINK READY'
   return 'PATROLLING'
+}
+
+function drawRitualTabs(
+  context: CanvasRenderingContext2D,
+  state: TerminalTextureState,
+  x: number,
+  y: number,
+  width: number,
+  height: number,
+  unit: number,
+  fontSize: number,
+) {
+  const activeIndex = Math.max(0, TERMINAL_RITUAL_TABS.findIndex((tab) => tab.stage === state.ritualStage))
+  const tabWidth = width / TERMINAL_RITUAL_TABS.length
+
+  context.fillStyle = 'rgba(8,9,10,0.86)'
+  context.fillRect(x, y, width, height)
+
+  TERMINAL_RITUAL_TABS.forEach((tab, index) => {
+    const tabX = x + tabWidth * index
+    const active = index === activeIndex
+    const completed = index < activeIndex
+
+    if (active) {
+      context.fillStyle = 'rgba(168,77,63,0.18)'
+      context.fillRect(tabX, y, tabWidth, height)
+      context.fillStyle = PALETTE.signalLight
+      context.fillRect(tabX + 10 * unit, y + height - Math.max(2, 2 * unit), tabWidth - 20 * unit, Math.max(2, 2 * unit))
+    }
+
+    if (index > 0) {
+      context.fillStyle = 'rgba(201,193,179,0.12)'
+      context.fillRect(tabX, y + 8 * unit, Math.max(1, unit * 0.7), height - 16 * unit)
+    }
+
+    const numberColor = active ? PALETTE.signalLight : completed ? PALETTE.paper : PALETTE.dim
+    const labelColor = active ? PALETTE.ivory : completed ? PALETTE.muted : PALETTE.dim
+    const centerX = tabX + tabWidth / 2
+    const baseline = y + height * 0.62
+    context.textAlign = 'center'
+    drawText(context, String(index + 1).padStart(2, '0'), centerX - 32 * unit, baseline,
+      numberColor, fontSize, active ? 700 : 500)
+    drawText(context, tab.label, centerX + 18 * unit, baseline,
+      labelColor, fontSize, active ? 700 : 500)
+  })
+  context.textAlign = 'left'
 }
 
 export function renderTerminalTexture(
@@ -263,9 +347,10 @@ export function renderTerminalTexture(
   const terminalHeight = portrait
     ? Math.round(height * (channelOpen ? 0.39 : 0.23))
     : Math.round((channelOpen ? 270 : 170) * unit)
-  const footerReserve = Math.round((portrait ? 42 : 45) * unit)
-  const terminalY = height - margin - footerReserve - terminalHeight
-  const headerHeight = Math.round((portrait ? 58 : 45) * unit)
+  const terminalY = height - margin - terminalHeight
+  const channelHeaderHeight = Math.round((portrait ? 52 : 42) * unit)
+  const tabsHeight = Math.round((portrait ? 38 : 30) * unit)
+  const headerHeight = channelHeaderHeight + tabsHeight
   const inputHeight = Math.round((portrait ? 70 : 54) * unit)
   const innerX = terminalX + Math.round((portrait ? 20 : 19) * unit)
   const innerWidth = terminalWidth - Math.round((portrait ? 40 : 38) * unit)
@@ -288,8 +373,8 @@ export function renderTerminalTexture(
   context.fillStyle = 'rgba(201,193,179,0.075)'
   context.fillRect(terminalX, terminalY, terminalWidth, headerHeight)
   context.beginPath()
-  context.moveTo(terminalX, terminalY + headerHeight)
-  context.lineTo(terminalX + terminalWidth, terminalY + headerHeight)
+  context.moveTo(terminalX, terminalY + channelHeaderHeight)
+  context.lineTo(terminalX + terminalWidth, terminalY + channelHeaderHeight)
   context.strokeStyle = PALETTE.faint
   context.stroke()
 
@@ -303,6 +388,16 @@ export function renderTerminalTexture(
     drawText(context, state.hint, terminalX + terminalWidth - 18 * unit, terminalY + 28 * unit, PALETTE.dim, smallSize)
     context.textAlign = 'left'
   }
+  drawRitualTabs(
+    context,
+    state,
+    terminalX,
+    terminalY + channelHeaderHeight,
+    terminalWidth,
+    tabsHeight,
+    unit,
+    Math.round((portrait ? 16 : 10) * unit),
+  )
 
   let suggestionHeight = 0
   const visibleSuggestions = state.suggestionsVisible ? state.suggestions.slice(0, portrait ? 4 : 5) : []
@@ -426,17 +521,4 @@ export function renderTerminalTexture(
     context.textAlign = 'left'
   }
 
-  const stages: RitualStage[] = ['arrive', 'bury', 'summon', 'dream', 'leave']
-  const labels = ['ARRIVE', 'BURY', 'SUMMON', 'DREAM', 'LEAVE']
-  const footerY = height - margin
-  const footerWidth = Math.min(width - margin * 2, Math.round((portrait ? 650 : 760) * unit))
-  const footerX = (width - footerWidth) / 2
-  labels.forEach((label, index) => {
-    const x = footerX + (footerWidth / (labels.length - 1)) * index
-    const active = stages[index] === state.ritualStage
-    context.textAlign = index === 0 ? 'left' : index === labels.length - 1 ? 'right' : 'center'
-    drawText(context, `${String(index + 1).padStart(2, '0')} ${label}`, x, footerY,
-      active ? PALETTE.signalLight : PALETTE.dim, smallSize, active ? 700 : 400)
-  })
-  context.textAlign = 'left'
 }
