@@ -28,6 +28,20 @@ visitor message
 
 The loop permits at most five tool turns and 4096 output tokens. Previous assistant messages use metadata from the configured Pi model rather than a hard-coded provider. Streaming is sourced directly from Pi's assistant-message deltas; the HTTP route does not split a completed response into simulated character chunks.
 
+## Bounded Agent exchange
+
+The terminal can compose existing single-identity Pi turns without creating another runtime:
+
+```text
+click primary Agent
+  -> /talk or /collab @peer subject
+  -> primary session: opening / proposal
+  -> peer session: response / independent contribution
+  -> primary session: reflection / joint synthesis
+```
+
+Every turn uses the existing `/api/summon/:id/chat/stream` contract, the selected identity's Role Skill, and that identity's own memory. The peer receives only the bounded transcript required for the next turn. The exchange is limited to three Agent responses, is cancelled by the same `AbortController` and `Ctrl+C` path as ordinary chat, and never runs as a background loop.
+
 ## Memory ownership
 
 Providers perform inference only. Versioned semantic memory lives in SQLite `agent_memories`; session exchanges live under `RIP_DATA_DIR`. Changing `PI_PROVIDER` or `PI_MODEL` must not migrate or erase identity data.

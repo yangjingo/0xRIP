@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'bun:test'
 import {
+  cameraResetControlAt,
   TERMINAL_RITUAL_TABS,
   TERMINAL_SIZE_CONTROLS,
   terminalRitualTabAt,
@@ -35,6 +36,12 @@ describe('terminal texture resolution', () => {
     expect(terminalSizeControlAt(1440, 900, 'chat', true, 'docked', 1343, 570)).toBe('fullscreen')
     expect(terminalSizeControlAt(720, 1558, 'chat', true, 'docked', 642, 940)).toBe('fullscreen')
     expect(terminalSizeControlAt(1440, 900, 'chat', false, 'docked', 1343, 570)).toBeNull()
+  })
+
+  test('keeps the world-view reset reachable only while the terminal is closed', () => {
+    expect(cameraResetControlAt(1440, 900, false, 1320, 830)).toBe(true)
+    expect(cameraResetControlAt(720, 1558, false, 620, 1490)).toBe(true)
+    expect(cameraResetControlAt(1440, 900, true, 1320, 830)).toBe(false)
   })
 
   test('renders desktop text above CSS-pixel resolution', () => {

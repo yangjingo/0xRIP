@@ -25,6 +25,10 @@ interface AppState {
   setConnectionStatus: (status: AppState['connectionStatus']) => void;
   ritualStage: 'arrive' | 'bury' | 'summon' | 'dream' | 'leave';
   setRitualStage: (stage: AppState['ritualStage']) => void;
+  terminalOpen: boolean;
+  setTerminalOpen: (open: boolean) => void;
+  worldView: { azimuth: number; zoom: number; aligned: boolean };
+  setWorldView: (view: AppState['worldView']) => void;
   // Graveyard
   graves: Grave[];
   setGraves: (graves: Grave[]) => void;
@@ -51,6 +55,10 @@ export const useStore = create<AppState>((set) => ({
   setConnectionStatus: (connectionStatus) => set({ connectionStatus }),
   ritualStage: 'arrive',
   setRitualStage: (ritualStage) => set({ ritualStage }),
+  terminalOpen: false,
+  setTerminalOpen: (terminalOpen) => set({ terminalOpen }),
+  worldView: { azimuth: 45, zoom: 1, aligned: true },
+  setWorldView: (worldView) => set({ worldView }),
   graves: [],
   setGraves: (graves) => set({ graves }),
   selectedGrave: null,

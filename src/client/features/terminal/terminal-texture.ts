@@ -25,6 +25,9 @@ export interface TerminalTextureState {
   suggestionsVisible: boolean
   panelOpen: boolean
   terminalSize: TerminalSize
+  worldViewAzimuth: number
+  worldViewZoom: number
+  worldViewAligned: boolean
   cursor: number
   historyDepth: number
   keyStrike: number
@@ -205,6 +208,36 @@ export function terminalSizeControlAt(
   const index = Math.floor(offset / stride)
   if (index >= TERMINAL_SIZE_CONTROLS.length || offset - index * stride > controls.buttonWidth) return null
   return TERMINAL_SIZE_CONTROLS[index]?.size ?? null
+}
+
+function cameraResetGeometry(width: number, height: number) {
+  const portrait = height > width * 1.15
+  const unit = Math.max(1, width / (portrait ? 720 : 1280))
+  const margin = Math.round(width * (portrait ? 0.05 : 0.035))
+  const controlWidth = (portrait ? 132 : 112) * unit
+  const controlHeight = (portrait ? 52 : 34) * unit
+  return {
+    portrait,
+    unit,
+    margin,
+    x: width - margin - controlWidth,
+    y: height - margin - controlHeight,
+    width: controlWidth,
+    height: controlHeight,
+  }
+}
+
+export function cameraResetControlAt(
+  width: number,
+  height: number,
+  panelOpen: boolean,
+  x: number,
+  y: number,
+) {
+  if (panelOpen) return false
+  const control = cameraResetGeometry(width, height)
+  return x >= control.x && x <= control.x + control.width
+    && y >= control.y && y <= control.y + control.height
 }
 
 function monoFont(size: number, weight = 400) {
@@ -417,6 +450,15 @@ export function renderTerminalTexture(
     state.signal === 'STABLE' ? PALETTE.paper : PALETTE.signalLight, smallSize, 600)
   drawText(context, `AGENTS ${String(state.agentCount).padStart(2, '0')} // ${agentState(state)}`,
     width - margin, margin + 42 * unit, PALETTE.muted, smallSize)
+  drawText(
+    context,
+    `VIEW ${String(state.worldViewAzimuth).padStart(3, '0')}° // ZOOM ${state.worldViewZoom.toFixed(1)}X // ${state.worldViewAligned ? 'ALIGN' : 'FREE'}`,
+    width - margin,
+    margin + 60 * unit,
+    state.worldViewAligned ? PALETTE.signalLight : PALETTE.dim,
+    smallSize,
+    600,
+  )
   context.textAlign = 'left'
 
   // The agent readout anchors the NPC game loop while leaving the architecture exposed.
@@ -622,9 +664,17 @@ export function renderTerminalTexture(
   context.textAlign = 'left'
   context.restore()
   } else {
+    const reset = cameraResetGeometry(width, height)
+    context.textAlign = 'left'
+    drawText(context, portrait ? 'DRAG ROTATE  //  PINCH ZOOM' : 'DRAG ROTATE  //  WHEEL ZOOM  //  CLICK AN AGENT TO CONNECT',
+      margin, reset.y + reset.height * 0.68, PALETTE.dim, smallSize, 600)
+    context.fillStyle = 'rgba(8,9,10,0.78)'
+    context.fillRect(reset.x, reset.y, reset.width, reset.height)
+    context.strokeStyle = state.worldViewAligned ? 'rgba(168,77,63,0.72)' : PALETTE.faint
+    context.strokeRect(reset.x, reset.y, reset.width, reset.height)
     context.textAlign = 'center'
-    drawText(context, '[ / ] OPEN TTY    //    CLICK AN AGENT TO CONNECT',
-      width / 2, height - margin - Math.round(30 * unit), PALETTE.dim, smallSize, 600)
+    drawText(context, 'RESET VIEW', reset.x + reset.width / 2,
+      reset.y + reset.height * 0.68, state.worldViewAligned ? PALETTE.paper : PALETTE.signalLight, smallSize, 700)
     context.textAlign = 'left'
   }
 

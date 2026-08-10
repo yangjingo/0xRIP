@@ -39,7 +39,7 @@ export type SubmissionIntent =
   | { type: 'missing-grave' }
   | { type: 'not-command' }
 
-/** The ritual mode owns what an input means; only /quit escapes an open channel. */
+/** The ritual mode owns what an input means; slash input always stays operational. */
 export function classifySubmission(
   mode: TerminalMode,
   raw: string,
@@ -49,7 +49,7 @@ export function classifySubmission(
   if (mode !== 'bury' && !text) return { type: 'ignore' }
   if (mode === 'bury') return { type: 'burial', response: text }
   if (mode === 'chat') {
-    if (text === '/quit') return { type: 'command', raw: text }
+    if (text.startsWith('/')) return { type: 'command', raw: text }
     return hasSelectedGrave ? { type: 'chat', message: text } : { type: 'missing-grave' }
   }
   return text.startsWith('/') ? { type: 'command', raw: text } : { type: 'not-command' }
@@ -85,6 +85,17 @@ export function graveListLines(graves: Grave[]): TerminalLine[] {
       type: 'output',
     }
   })
+}
+
+export function agentRosterLines(graves: Grave[]): TerminalLine[] {
+  if (!graves.length) return [{ text: 'No Agents are present in this region.', type: 'system' }]
+  return [
+    { text: 'AGENT HANDLES // click one to establish the primary link', type: 'system' },
+    ...graves.map((grave) => ({
+      text: `  @${grave.skillType ?? grave.id.toLowerCase()}  ${grave.name}  [${grave.id}]`,
+      type: 'output' as const,
+    })),
+  ]
 }
 
 export function terminalChrome(mode: TerminalMode, grave: Grave | null, buryStep: number, totalSteps: number) {

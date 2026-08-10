@@ -13,13 +13,18 @@ export function findSuggestions(value: string, graves: Grave[]): TerminalSuggest
   if (!prefix.includes(' ')) return COMMANDS.filter(({ cmd }) => cmd.startsWith(prefix))
 
   const [command] = prefix.split(' ')
-  if (!['/dream', '/dreams'].includes(command)) return []
+  if (!['/talk', '/collab'].includes(command)) return []
   const idPart = value.slice(`${command} `.length).toLowerCase()
+  if (idPart.includes(' ')) return []
   return graves
     .filter((grave) => !idPart
       || grave.id.toLowerCase().includes(idPart)
-      || grave.name.toLowerCase().includes(idPart))
-    .map((grave) => ({ cmd: grave.id, desc: grave.name, usage: `${command} ${grave.id}` }))
+      || grave.name.toLowerCase().includes(idPart.replace(/^@/, ''))
+      || grave.skillType?.toLowerCase().includes(idPart.replace(/^@/, '')))
+    .map((grave) => {
+      const handle = `@${grave.skillType ?? grave.id.toLowerCase()}`
+      return { cmd: handle, desc: grave.name, usage: `${command} ${handle}` }
+    })
 }
 
 export function completeSuggestion(suggestion: TerminalSuggestion): string {

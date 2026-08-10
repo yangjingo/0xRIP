@@ -7,6 +7,7 @@ import { playKeyStrike, type KeyStrikeKind } from '../../hooks/sound'
 import { useStore } from '../../store/store'
 import { terminalChrome } from './model'
 import {
+  cameraResetControlAt,
   renderTerminalTexture,
   terminalRitualTabAt,
   terminalSizeControlAt,
@@ -30,6 +31,9 @@ declare global {
       agentCount: number
       panelOpen: boolean
       terminalSize: string
+      cameraAzimuth: number
+      cameraZoom: number
+      cameraAligned: boolean
       cursor: number
       historyDepth: number
       keyStrike: number
@@ -53,7 +57,10 @@ function createTextureCanvas(width: number, height: number) {
 
 export function WebGLTerminal() {
   const terminal = useTerminalController()
-  const { connectionStatus, ritualStage, graves, memoryIngress, memoryRitual } = useStore()
+  const {
+    connectionStatus, ritualStage, graves, memoryIngress, memoryRitual,
+    setTerminalOpen, worldView,
+  } = useStore()
   const size = useThree((state) => state.size)
   const invalidate = useThree((state) => state.invalidate)
   const canvasElement = useThree((state) => state.gl.domElement)
@@ -71,6 +78,7 @@ export function WebGLTerminal() {
   const lastAnimatedFrame = useRef(-1)
   const keyStrike = useRef(0)
   const lastStrikeAt = useRef(-Infinity)
+  const worldShortcutArmed = useRef(true)
 
   const chrome = terminalChrome(
     terminal.mode,
@@ -101,6 +109,9 @@ export function WebGLTerminal() {
     suggestionsVisible: terminal.suggestions.visible,
     panelOpen: terminal.panelOpen,
     terminalSize: terminal.terminalSize,
+    worldViewAzimuth: worldView.azimuth,
+    worldViewZoom: worldView.zoom,
+    worldViewAligned: worldView.aligned,
     cursor: terminal.cursor,
     historyDepth: terminal.historyDepth,
     keyStrike: keyStrike.current,
@@ -118,7 +129,17 @@ export function WebGLTerminal() {
     terminal.cursor, terminal.historyDepth,
     terminal.burialStep, terminal.selectedGrave?.id,
     terminal.suggestions.suggestions, terminal.suggestions.selected, terminal.suggestions.visible,
-    connectionStatus, graves.length, ritualStage, memoryIngress.state, memoryIngress.fileName, invalidate])
+    connectionStatus, graves.length, ritualStage, memoryIngress.state, memoryIngress.fileName,
+    worldView.azimuth, worldView.zoom, worldView.aligned, invalidate])
+
+  useEffect(() => {
+    setTerminalOpen(terminal.panelOpen)
+    return () => setTerminalOpen(false)
+  }, [setTerminalOpen, terminal.panelOpen])
+
+  useEffect(() => {
+    worldShortcutArmed.current = !terminal.panelOpen && !terminal.input
+  }, [terminal.input, terminal.panelOpen])
 
   useFrame(({ clock }) => {
     const keyImpact = Math.max(0, 1 - (performance.now() - lastStrikeAt.current) / 90)
@@ -144,6 +165,13 @@ export function WebGLTerminal() {
     }
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.isComposing) return
+      if (worldShortcutArmed.current && !event.ctrlKey && !event.metaKey && !event.altKey
+        && event.key.toLowerCase() === 'r') {
+        event.preventDefault()
+        window.dispatchEvent(new Event('rip:camera-reset'))
+        strike('control')
+        return
+      }
       if ((event.ctrlKey || event.metaKey) && event.shiftKey && event.key.toLowerCase() === 'c') {
         event.preventDefault()
         if (terminal.input) void navigator.clipboard?.writeText(terminal.input).catch(() => {})
@@ -158,6 +186,7 @@ export function WebGLTerminal() {
       }
       if (event.key.length === 1 && !event.ctrlKey && !event.metaKey && !event.altKey) {
         event.preventDefault()
+        worldShortcutArmed.current = false
         terminal.insertText(event.key)
         if (!terminal.busy) strike(event.key === ' ' ? 'space' : 'key')
         return
@@ -179,7 +208,9 @@ export function WebGLTerminal() {
       terminal.insertText(event.data)
       strike('key')
     }
-    const onWheel = (event: WheelEvent) => terminal.scroll(event.deltaY < 0 ? 3 : -3)
+    const onWheel = (event: WheelEvent) => {
+      if (terminal.panelOpen) terminal.scroll(event.deltaY < 0 ? 3 : -3)
+    }
     window.addEventListener('keydown', onKeyDown)
     window.addEventListener('paste', onPaste)
     window.addEventListener('compositionend', onCompositionEnd)
@@ -217,23 +248,29 @@ export function WebGLTerminal() {
         x,
         y,
       )
-      return { stage, size }
+      const resetView = cameraResetControlAt(logicalWidth, logicalHeight, terminal.panelOpen, x, y)
+      return { stage, size, resetView }
     }
     const onPointerDown = (event: PointerEvent) => {
       const target = hitTest(event)
-      if (!target.stage && !target.size) return
+      if (!target.stage && !target.size && !target.resetView) return
       event.preventDefault()
       event.stopImmediatePropagation()
       canvasElement.focus()
-      if (target.size) terminal.activateTerminalSize(target.size)
+      if (target.resetView) window.dispatchEvent(new Event('rip:camera-reset'))
+      else if (target.size) terminal.activateTerminalSize(target.size)
       else if (target.stage) void terminal.activateRitualTab(target.stage)
     }
     const onPointerMove = (event: PointerEvent) => {
       const target = hitTest(event)
-      if (target.stage || target.size) canvasElement.style.cursor = 'pointer'
-      else if (canvasElement.style.cursor === 'pointer') canvasElement.style.cursor = 'default'
+      if (target.stage || target.size || target.resetView) canvasElement.style.cursor = 'pointer'
+      else if (canvasElement.style.cursor === 'pointer') {
+        canvasElement.style.cursor = terminal.panelOpen ? 'default' : 'grab'
+      }
     }
-    const onPointerLeave = () => { canvasElement.style.cursor = 'default' }
+    const onPointerLeave = () => {
+      canvasElement.style.cursor = terminal.panelOpen ? 'default' : 'grab'
+    }
 
     canvasElement.addEventListener('pointerdown', onPointerDown, { capture: true })
     canvasElement.addEventListener('pointermove', onPointerMove)
@@ -273,6 +310,9 @@ export function WebGLTerminal() {
       agentCount: graves.length,
       panelOpen: terminal.panelOpen,
       terminalSize: terminal.terminalSize,
+      cameraAzimuth: worldView.azimuth,
+      cameraZoom: worldView.zoom,
+      cameraAligned: worldView.aligned,
       cursor: terminal.cursor,
       historyDepth: terminal.historyDepth,
       keyStrike: keyStrike.current,
@@ -286,7 +326,7 @@ export function WebGLTerminal() {
     terminal.selectedGrave?.id, terminal.speaking, terminal.panelOpen, terminal.terminalSize,
     terminal.cursor,
     terminal.historyDepth, terminal.suggestions.selected,
-    terminal.suggestions.visible])
+    terminal.suggestions.visible, worldView.azimuth, worldView.zoom, worldView.aligned])
 
   useEffect(() => () => texture.dispose(), [texture])
 
